@@ -4,8 +4,11 @@ import { useEffect, useState } from "react";
 import { questions, Question } from "../data/questions";
 
 const TOTAL_TIME = 240; // 4 minutes in seconds
+const MAX_ATTEMPTS = 3;
+const PAUSE_TIMEOUT = 15; // 15 seconds
 
 export default function GameScreen() {
+  const [gameStarted, setGameStarted] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [revealed, setRevealed] = useState<boolean[]>([]);
   const [currentScore, setCurrentScore] = useState(0);
@@ -14,27 +17,39 @@ export default function GameScreen() {
   const [isPaused, setIsPaused] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [input, setInput] = useState("");
-  const [status, setStatus] = useState("Oyuna hazır!");
+  const [status, setStatus] = useState("");
+  const [feedbackType, setFeedbackType] = useState<"correct" | "wrong" | "">("");
+  const [attemptsLeft, setAttemptsLeft] = useState(MAX_ATTEMPTS);
+  const [attemptsList, setAttemptsList] = useState<string[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const [pausedSeconds, setPausedSeconds] = useState(0);
+  const [showCorrectAnswer, setShowCorrectAnswer] = useState(false);
 
   const currentQuestion: Question = questions[currentQuestionIndex];
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
+  // Initialize revealed and currentScore when question changes
   useEffect(() => {
+    if (!gameStarted) return;
     setRevealed(new Array(currentQuestion.letterCount).fill(false));
     setCurrentScore(currentQuestion.baseScore);
     setInput("");
-    setStatus("Yeni soru!");
-  }, [currentQuestionIndex, currentQuestion]);
+    setStatus("");
+    setFeedbackType("");
+    setAttemptsLeft(MAX_ATTEMPTS);
+    setAttemptsList([]);
+    setPausedSeconds(0);
+    setShowCorrectAnswer(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentQuestionIndex, gameStarted]);
 
   // Timer effect
   useEffect(() => {
-    if (isPaused || gameOver || timeLeft <= 0) return;
+    if (!gameStarted || isPaused || gameOver || timeLeft <= 0 || showCorrectAnswer) return;
 
     const timer = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
           setGameOver(true);
-          setStatus("Süre doldu!");
           return 0;
         }
         return prev - 1;
@@ -42,12 +57,62 @@ export default function GameScreen() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isPaused, gameOver, timeLeft]);
+  }, [gameStarted, isPaused, gameOver, timeLeft, showCorrectAnswer]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  // Pause timeout effect - if paused for 15 seconds, lose an attempt
+  useEffect(() => {
+    if (!isPaused || !gameStarted || showCorrectAnswer) {
+      setPausedSeconds(0);
+      return;
+    }
+
+    const timer = setInterval(() => {
+      setPausedSeconds((prev) => {
+        const newSeconds = prev + 1;
+
+        if (newSeconds >= PAUSE_TIMEOUT) {
+          // Lose an attempt
+          if (attemptsLeft > 1) {
+            setAttemptsLeft((prev) => prev - 1);
+            setStatus("⏱ 15 saniye geçti! 1 hak kaybettiniz.");
+            setFeedbackType("wrong");
+            return 0; // Reset counter
+          } else if (attemptsLeft === 1) {
+            // Last attempt, show correct answer
+            setAttemptsLeft(0);
+            setShowCorrectAnswer(true);
+            setStatus(`Haklarınız bitti! Doğru cevap: ${currentQuestion.answer}`);
+            setFeedbackType("wrong");
+            setTotalScore((prev) => prev - currentQuestion.baseScore);
+            setTimeout(() => {
+              if (currentQuestionIndex < questions.length - 1) {
+                setCurrentQuestionIndex((prev) => prev + 1);
+              } else {
+                setGameOver(true);
+              }
+            }, 3000);
+            return 0;
+          }
+        }
+        return newSeconds;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isPaused, attemptsLeft, gameStarted, showCorrectAnswer, currentQuestion, currentQuestionIndex]);
+
+  const handleStartGame = () => {
+    setGameStarted(true);
+    setGameOver(false);
+    setTimeLeft(TOTAL_TIME);
+    setTotalScore(0);
+    setCurrentQuestionIndex(0);
   };
 
   const handleJoker = () => {
@@ -73,27 +138,74 @@ export default function GameScreen() {
       return;
     }
 
-    if (input.trim().toLowerCase() === currentQuestion.answer.toLowerCase()) {
-      setTotalScore((prev) => prev + currentScore);
-      setStatus("Tebrikler! Doğru cevap.");
-    } else {
-      setStatus("Maalesef yanlış.");
-    }
+    const answer = input.trim().toLowerCase();
+    setAttemptsList((prev) => [...prev, answer]);
 
-    // Move to next question
-    if (currentQuestionIndex < questions.length - 1) {
-      setCurrentQuestionIndex((prev) => prev + 1);
+    const isCorrect = answer === currentQuestion.answer.toLowerCase();
+
+    if (isCorrect) {
+      setTotalScore((prev) => prev + currentScore);
+      setFeedbackType("correct");
+      setStatus("✓ Doğru! Harika!");
+      setShowCorrectAnswer(true);
+      setPausedSeconds(0);
     } else {
-      setGameOver(true);
-      setStatus("Oyun bitti!");
+      if (attemptsLeft > 1) {
+        setAttemptsLeft((prev) => prev - 1);
+        setFeedbackType("wrong");
+        setStatus(`✗ Yanlış! ${attemptsLeft - 1} hak kaldı.`);
+        setInput("");
+        setPausedSeconds(0); // Reset pause timer on new attempt
+      } else {
+        // Last attempt failed
+        setAttemptsLeft(0);
+        setShowCorrectAnswer(true);
+        setFeedbackType("wrong");
+        setStatus(`Haklarınız bitti! Doğru cevap: ${currentQuestion.answer}`);
+        setTotalScore((prev) => prev - currentQuestion.baseScore);
+      }
     }
   };
 
   const togglePause = () => {
+    if (isPaused && showCorrectAnswer) {
+      // When resuming after showing correct answer, move to next question
+      if (currentQuestionIndex < questions.length - 1) {
+        setCurrentQuestionIndex((prev) => prev + 1);
+      } else {
+        setGameOver(true);
+      }
+    }
     setIsPaused((prev) => !prev);
+    if (isPaused) {
+      setPausedSeconds(0);
+    }
   };
 
   const hasUnrevealed = revealed.some((rev) => !rev);
+  const canUseJoker = !isPaused && !gameOver && !showCorrectAnswer;
+
+  if (!gameStarted) {
+    return (
+      <section id="game" className="mx-auto max-w-4xl px-6 py-16 md:px-8">
+        <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-indigo-50 to-cyan-50 p-8 text-center shadow-sm">
+          <h2 className="text-3xl font-bold text-slate-900">Kelime Oyunu</h2>
+          <p className="mt-4 text-slate-600">
+            14 sorudan oluşan bir oyun. Her soruya 3 hak vardır. Doğru tahmin ettiğinde puan kazanın, yanlış yaptığında puan kaybedersiniz.
+          </p>
+          <p className="mt-2 text-sm text-slate-500">
+            Toplam süre: 4 dakika. Joker ile harf açabilirsiniz. Süreyi durdurduğunuzda 15 saniye içinde cevap girmezseniz bir hak kaybedersiniz.
+          </p>
+          <button
+            onClick={handleStartGame}
+            className="mt-6 rounded-lg bg-indigo-600 px-8 py-3 text-lg font-semibold text-white shadow-lg transition hover:bg-indigo-700"
+          >
+            Oyunu Başlat
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section id="game" className="mx-auto max-w-4xl px-6 py-16 md:px-8">
@@ -104,14 +216,25 @@ export default function GameScreen() {
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-4">
-          <span className="rounded-lg bg-indigo-100 px-4 py-2 text-sm font-semibold text-indigo-700">
+          <span
+            className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+              timeLeft <= 30 ? "bg-red-100 text-red-700" : "bg-indigo-100 text-indigo-700"
+            }`}
+          >
             Süre: {formatTime(timeLeft)}
           </span>
-          <span className="rounded-lg bg-emerald-100 px-4 py-2 text-sm font-semibold text-emerald-700">
+          <span
+            className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+              totalScore < 0 ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"
+            }`}
+          >
             Toplam Puan: {totalScore}
           </span>
           <span className="rounded-lg bg-yellow-100 px-4 py-2 text-sm font-semibold text-yellow-700">
             Soru Puanı: {currentScore}
+          </span>
+          <span className="rounded-lg bg-purple-100 px-4 py-2 text-sm font-semibold text-purple-700">
+            Hak Kaldı: {attemptsLeft}
           </span>
         </div>
 
@@ -132,14 +255,14 @@ export default function GameScreen() {
         <div className="mt-6 flex flex-wrap gap-4">
           <button
             onClick={handleJoker}
-            disabled={!hasUnrevealed || gameOver}
+            disabled={!canUseJoker || !hasUnrevealed}
             className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:opacity-50"
           >
             Joker (Harf Aç)
           </button>
           <button
             onClick={togglePause}
-            disabled={gameOver}
+            disabled={gameOver || (isPaused && !showCorrectAnswer)}
             className="rounded-lg bg-gray-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:opacity-50"
           >
             {isPaused ? "Devam Et" : "Duraklat"}
@@ -153,25 +276,58 @@ export default function GameScreen() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Kelimeyi yazın"
-              disabled={gameOver}
+              disabled={gameOver || showCorrectAnswer}
               className="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:opacity-50"
             />
           </label>
 
           <button
             type="submit"
-            disabled={gameOver}
+            disabled={gameOver || showCorrectAnswer}
             className="rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50 md:w-36"
           >
             Gönder
           </button>
         </form>
 
-        <p className="mt-4 text-sm text-slate-600">{status}</p>
+        {attemptsList.length > 0 && (
+          <div className="mt-4 rounded-lg bg-slate-50 p-4">
+            <p className="mb-2 text-sm font-semibold text-slate-700">Girilen Cevaplar:</p>
+            <ul className="space-y-1">
+              {attemptsList.map((attempt, idx) => (
+                <li key={idx} className="text-sm text-slate-600">
+                  {idx + 1}. {attempt}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {status && (
+          <div className={`mt-4 rounded-lg p-4 text-center text-sm font-semibold ${
+            feedbackType === "correct"
+              ? "bg-green-100 text-green-700"
+              : feedbackType === "wrong"
+                ? "bg-red-100 text-red-700"
+                : "text-slate-600"
+          }`}>
+            {status}
+          </div>
+        )}
+
         {gameOver && (
-          <p className="mt-2 text-lg font-semibold text-slate-900">
-            Final Skor: {totalScore}
-          </p>
+          <div className="mt-6 rounded-lg bg-slate-100 p-6 text-center">
+            <p className="text-2xl font-bold text-slate-900">Oyun Bitti!</p>
+            <p className="mt-2 text-lg text-slate-700">
+              Final Skor: <span className={totalScore < 0 ? "text-red-600" : "text-green-600"}>{totalScore}</span>
+            </p>
+            <button
+              onClick={handleStartGame}
+              className="mt-4 rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+            >
+              Tekrar Oyna
+            </button>
+          </div>
         )}
       </div>
     </section>

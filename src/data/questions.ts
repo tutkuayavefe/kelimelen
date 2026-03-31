@@ -16,12 +16,12 @@ export const questions: Question[] = [
   { id: 4, clue: "Deniz hayvanı", answer: "balık", letterCount: 5, baseScore: 500 },
 
   // 6 harfli sorular
-  { id: 5, clue: "Taşıt", answer: "araba", letterCount: 6, baseScore: 600 },
-  { id: 6, clue: "Gökyüzündeki yıldız", answer: "güneş", letterCount: 6, baseScore: 600 },
+  { id: 5, clue: "Sağlık mesleği", answer: "doktor", letterCount: 6, baseScore: 600 },
+  { id: 6, clue: "Oyunculuk yapan kişi", answer: "oyuncu", letterCount: 6, baseScore: 600 },
 
   // 7 harfli sorular
   { id: 7, clue: "Kitap satan yer", answer: "kitapçı", letterCount: 7, baseScore: 700 },
-  { id: 8, clue: "Müzik aleti", answer: "piyano", letterCount: 6, baseScore: 600 },
+  { id: 8, clue: "Pencere ters söyleniş", answer: "pencere", letterCount: 7, baseScore: 700 },
 
   // 8 harfli sorular
   { id: 9, clue: "Futbol oynayan kişi", answer: "futbolcu", letterCount: 8, baseScore: 800 },
@@ -29,7 +29,7 @@ export const questions: Question[] = [
 
   // 9 harfli sorular
   { id: 11, clue: "Ülke lideri", answer: "başkanlık", letterCount: 9, baseScore: 900 },
-  { id: 12, clue: "Yüksek öğrenim yeri", answer: "üniversite", letterCount: 10, baseScore: 1000 },
+  { id: 12, clue: "Kitap saklayan yer", answer: "kütüphane", letterCount: 9, baseScore: 900 },
 
   // 10 harfli sorular
   { id: 13, clue: "Elektronik cihaz", answer: "televizyon", letterCount: 10, baseScore: 1000 },
