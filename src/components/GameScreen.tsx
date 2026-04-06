@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { questions, Question } from "../data/questions";
+import { generateQuestions, Question } from "../data/questions";
 
 const TOTAL_TIME = 240; // 4 minutes in seconds
 const MAX_ATTEMPTS = 3;
@@ -23,8 +23,9 @@ export default function GameScreen() {
   const [attemptsList, setAttemptsList] = useState<string[]>([]);
   const pausedSecondsRef = useRef(0);
   const [showCorrectAnswer, setShowCorrectAnswer] = useState(false);
+  const [gameQuestions, setGameQuestions] = useState<Question[]>(() => generateQuestions());
 
-  const currentQuestion: Question = questions[currentQuestionIndex];
+  const currentQuestion: Question = gameQuestions[currentQuestionIndex];
 
   // Initialize revealed and currentScore when question changes
   useEffect(() => {
@@ -90,7 +91,7 @@ export default function GameScreen() {
           setFeedbackType("wrong");
           setTotalScore((prev) => prev - currentQuestion.baseScore);
           setTimeout(() => {
-            if (currentQuestionIndex < questions.length - 1) {
+            if (currentQuestionIndex < gameQuestions.length - 1) {
               setCurrentQuestionIndex((prev) => prev + 1);
             } else {
               setGameOver(true);
@@ -105,11 +106,24 @@ export default function GameScreen() {
   }, [isPaused, attemptsLeft, gameStarted, showCorrectAnswer, currentQuestion, currentQuestionIndex]);
 
   const handleStartGame = () => {
+    const newQuestions = generateQuestions();
+    setGameQuestions(newQuestions);
     setGameStarted(true);
     setGameOver(false);
     setTimeLeft(TOTAL_TIME);
     setTotalScore(0);
     setCurrentQuestionIndex(0);
+    // Explicitly reset per-question state in case currentQuestionIndex doesn't change
+    setRevealed(new Array(newQuestions[0].letterCount).fill(false));
+    setCurrentScore(newQuestions[0].baseScore);
+    setAttemptsLeft(MAX_ATTEMPTS);
+    setAttemptsList([]);
+    setInput("");
+    setStatus("");
+    setFeedbackType("");
+    setShowCorrectAnswer(false);
+    setIsPaused(false);
+    pausedSecondsRef.current = 0;
   };
 
   const handleJoker = () => {
@@ -169,15 +183,28 @@ export default function GameScreen() {
   const togglePause = () => {
     if (isPaused && showCorrectAnswer) {
       // When resuming after showing correct answer, move to next question
-      if (currentQuestionIndex < questions.length - 1) {
-        setCurrentQuestionIndex((prev) => prev + 1);
+      if (currentQuestionIndex < gameQuestions.length - 1) {
+        const nextIndex = currentQuestionIndex + 1;
+        const nextQuestion = gameQuestions[nextIndex];
+        setCurrentQuestionIndex(nextIndex);
+        setRevealed(new Array(nextQuestion.letterCount).fill(false));
+        setCurrentScore(nextQuestion.baseScore);
+        setAttemptsLeft(MAX_ATTEMPTS);
+        setAttemptsList([]);
+        setInput("");
+        setStatus("");
+        setFeedbackType("");
+        setShowCorrectAnswer(false);
+        pausedSecondsRef.current = 0;
       } else {
         setGameOver(true);
       }
-    }
-    setIsPaused((prev) => !prev);
-    if (isPaused) {
-      pausedSecondsRef.current = 0;
+      setIsPaused(false);
+    } else {
+      setIsPaused((prev) => !prev);
+      if (isPaused) {
+        pausedSecondsRef.current = 0;
+      }
     }
   };
 
@@ -211,7 +238,7 @@ export default function GameScreen() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="text-2xl font-bold text-slate-900">Kelime Oyunu</h2>
         <p className="mt-2 text-sm text-slate-600">
-          Soru {currentQuestionIndex + 1} / {questions.length}: {currentQuestion.clue}
+          Soru {currentQuestionIndex + 1} / {gameQuestions.length}: {currentQuestion.clue}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-4">
