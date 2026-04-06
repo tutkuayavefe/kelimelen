@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { questions, Question } from "../data/questions";
 
 const TOTAL_TIME = 240; // 4 minutes in seconds
@@ -21,8 +21,7 @@ export default function GameScreen() {
   const [feedbackType, setFeedbackType] = useState<"correct" | "wrong" | "">("");
   const [attemptsLeft, setAttemptsLeft] = useState(MAX_ATTEMPTS);
   const [attemptsList, setAttemptsList] = useState<string[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [pausedSeconds, setPausedSeconds] = useState(0);
+  const pausedSecondsRef = useRef(0);
   const [showCorrectAnswer, setShowCorrectAnswer] = useState(false);
 
   const currentQuestion: Question = questions[currentQuestionIndex];
@@ -37,7 +36,7 @@ export default function GameScreen() {
     setFeedbackType("");
     setAttemptsLeft(MAX_ATTEMPTS);
     setAttemptsList([]);
-    setPausedSeconds(0);
+    pausedSecondsRef.current = 0;
     setShowCorrectAnswer(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentQuestionIndex, gameStarted]);
@@ -68,40 +67,38 @@ export default function GameScreen() {
   // Pause timeout effect - if paused for 15 seconds, lose an attempt
   useEffect(() => {
     if (!isPaused || !gameStarted || showCorrectAnswer) {
-      setPausedSeconds(0);
+      pausedSecondsRef.current = 0;
       return;
     }
 
     const timer = setInterval(() => {
-      setPausedSeconds((prev) => {
-        const newSeconds = prev + 1;
+      pausedSecondsRef.current += 1;
+      const newSeconds = pausedSecondsRef.current;
 
-        if (newSeconds >= PAUSE_TIMEOUT) {
-          // Lose an attempt
-          if (attemptsLeft > 1) {
-            setAttemptsLeft((prev) => prev - 1);
-            setStatus("⏱ 15 saniye geçti! 1 hak kaybettiniz.");
-            setFeedbackType("wrong");
-            return 0; // Reset counter
-          } else if (attemptsLeft === 1) {
-            // Last attempt, show correct answer
-            setAttemptsLeft(0);
-            setShowCorrectAnswer(true);
-            setStatus(`Haklarınız bitti! Doğru cevap: ${currentQuestion.answer}`);
-            setFeedbackType("wrong");
-            setTotalScore((prev) => prev - currentQuestion.baseScore);
-            setTimeout(() => {
-              if (currentQuestionIndex < questions.length - 1) {
-                setCurrentQuestionIndex((prev) => prev + 1);
-              } else {
-                setGameOver(true);
-              }
-            }, 3000);
-            return 0;
-          }
+      if (newSeconds >= PAUSE_TIMEOUT) {
+        // Lose an attempt
+        if (attemptsLeft > 1) {
+          setAttemptsLeft((prev) => prev - 1);
+          setStatus("⏱ 15 saniye geçti! 1 hak kaybettiniz.");
+          setFeedbackType("wrong");
+          pausedSecondsRef.current = 0;
+        } else if (attemptsLeft === 1) {
+          // Last attempt, show correct answer
+          setAttemptsLeft(0);
+          setShowCorrectAnswer(true);
+          setStatus(`Haklarınız bitti! Doğru cevap: ${currentQuestion.answer}`);
+          setFeedbackType("wrong");
+          setTotalScore((prev) => prev - currentQuestion.baseScore);
+          setTimeout(() => {
+            if (currentQuestionIndex < questions.length - 1) {
+              setCurrentQuestionIndex((prev) => prev + 1);
+            } else {
+              setGameOver(true);
+            }
+          }, 3000);
+          pausedSecondsRef.current = 0;
         }
-        return newSeconds;
-      });
+      }
     }, 1000);
 
     return () => clearInterval(timer);
@@ -148,18 +145,20 @@ export default function GameScreen() {
       setFeedbackType("correct");
       setStatus("✓ Doğru! Harika!");
       setShowCorrectAnswer(true);
-      setPausedSeconds(0);
+      setIsPaused(true);
+      pausedSecondsRef.current = 0;
     } else {
       if (attemptsLeft > 1) {
         setAttemptsLeft((prev) => prev - 1);
         setFeedbackType("wrong");
         setStatus(`✗ Yanlış! ${attemptsLeft - 1} hak kaldı.`);
         setInput("");
-        setPausedSeconds(0); // Reset pause timer on new attempt
+        pausedSecondsRef.current = 0;
       } else {
         // Last attempt failed
         setAttemptsLeft(0);
         setShowCorrectAnswer(true);
+        setIsPaused(true);
         setFeedbackType("wrong");
         setStatus(`Haklarınız bitti! Doğru cevap: ${currentQuestion.answer}`);
         setTotalScore((prev) => prev - currentQuestion.baseScore);
@@ -178,7 +177,7 @@ export default function GameScreen() {
     }
     setIsPaused((prev) => !prev);
     if (isPaused) {
-      setPausedSeconds(0);
+      pausedSecondsRef.current = 0;
     }
   };
 
