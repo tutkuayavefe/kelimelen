@@ -266,14 +266,23 @@ export default function GameScreen() {
 
         <div className="mt-6 text-slate-900">
           <p className="mb-2 font-semibold">Kelime:</p>
-          <div className="flex gap-2 text-xl tracking-widest text-slate-700">
+          <div className="flex flex-wrap gap-3">
             {revealed.map((rev, index) => (
-              <span
+              <div
                 key={index}
-                className="inline-block h-10 w-10 rounded-md border border-slate-300 bg-slate-50 leading-10 text-center"
+                style={{
+                  clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
+                  width: "52px",
+                  height: "58px",
+                }}
+                className={`flex items-center justify-center text-lg font-bold transition-colors duration-300 ${
+                  rev
+                    ? "bg-indigo-600 text-white"
+                    : "bg-slate-200 text-slate-400"
+                }`}
               >
-                {rev ? currentQuestion.answer[index] : "_"}
-              </span>
+                {rev ? currentQuestion.answer[index].toUpperCase() : ""}
+              </div>
             ))}
           </div>
         </div>
