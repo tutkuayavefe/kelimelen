@@ -38,17 +38,38 @@ export function seededShuffle<T>(array: T[], rand: () => number): T[] {
  * 5 karakterlik insan-okunur oyun kodu üretir.
  * Karıştırılabilecek karakterler (0/O, 1/I/l) hariç tutulmuştur.
  */
-const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+/**
+ * İlk 4 karakterden deterministik kontrol karakteri türetir.
+ * generateGameCode() her kodun 5. karakterini bu fonksiyonla oluşturur;
+ * isValidGameCode() de aynı kontrolü yaparak rastgele girilen kodları reddeder.
+ */
+export function codeCheckChar(first4: string): string {
+  const hash = hashSeed(first4.toUpperCase());
+  return CODE_CHARS[hash % CODE_CHARS.length];
+}
+
+/** Yalnızca karakter seti kontrolü (checksum olmadan). */
+export function hasValidChars(code: string): boolean {
+  return code.length === 5 && [...code].every((ch) => CODE_CHARS.includes(ch));
+}
 
 export function generateGameCode(): string {
-  let code = "";
-  for (let i = 0; i < 5; i++) {
-    code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  let prefix = "";
+  for (let i = 0; i < 4; i++) {
+    prefix += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
   }
-  return code;
+  return prefix + codeCheckChar(prefix);
 }
 
 /** Oyun kodundan PRNG fonksiyonu üretir. */
 export function prngFromCode(code: string): () => number {
   return mulberry32(hashSeed(code.toUpperCase().trim()));
+}
+
+/** Girilen kodun hem geçerli karakterler hem de checksum açısından doğruluğunu kontrol eder. */
+export function isValidGameCode(code: string): boolean {
+  if (!hasValidChars(code)) return false;
+  return code[4] === codeCheckChar(code.slice(0, 4));
 }

@@ -3,6 +3,7 @@ import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import GameScreen from "../components/GameScreen";
 import { generateQuestions } from "../data/questions";
+import { codeCheckChar } from "../lib/seededRandom";
 
 // ─── Mock ───────────────────────────────────────────────────────────────────
 jest.mock("../data/questions", () => ({
@@ -226,6 +227,12 @@ describe("Joker (Harf Aç)", () => {
     expect(screen.getByText("Soru Puanı: 300")).toBeInTheDocument();
   });
 
+  it("joker kullanımı toplam puanı da 100 düşürr", async () => {
+    const user = await startGame();
+    await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" }));
+    expect(screen.getByText("Toplam Puan: -100")).toBeInTheDocument();
+  });
+
   it("jokerden sonra bir harf açılır (hexagonda harf görünür)", async () => {
     const user = await startGame();
     await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" }));
@@ -242,20 +249,14 @@ describe("Joker (Harf Aç)", () => {
     await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" }));
     await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" }));
     expect(screen.getByText("Soru Puanı: 200")).toBeInTheDocument();
+    expect(screen.getByText("Toplam Puan: -200")).toBeInTheDocument();
   });
 
-  it("soru puanı 0'ın altına düşmez (Math.max koruması)", async () => {
+  it("4 harfli kelimede 4 joker soru puanını sıfıra indirir", async () => {
     const user = await startGame();
-    // 4 harfli kelime, baseScore=400 → 4 joker → 0, 5. joker 0'da kalmalı
-    for (let i = 0; i < 5; i++) {
-      const jokerBtn = screen.queryByRole("button", { name: "Joker (Harf Aç)" });
-      if (jokerBtn && !jokerBtn.hasAttribute("disabled")) {
-        await user.click(jokerBtn);
-      }
-    }
-    const scoreText = screen.getByText(/Soru Puanı:/);
-    const score = parseInt(scoreText.textContent?.replace("Soru Puanı: ", "") ?? "0");
-    expect(score).toBeGreaterThanOrEqual(0);
+    for (let i = 0; i < 4; i++) await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" }));
+    expect(screen.getByText("Soru Puanı: 0")).toBeInTheDocument();
+    expect(screen.getByText("Toplam Puan: -400")).toBeInTheDocument();
   });
 
   it("joker tüm harfler açıkken devre dışı kalır", async () => {
@@ -451,25 +452,42 @@ describe("Oyun sonu", () => {
     expect(screen.getByRole("button", { name: "Aynı Oyunu Tekrar Oyna" })).toBeInTheDocument();
   });
 
-  it('"Yeni Oyun" başlatır ve skor sıfırlanır', async () => {
+  it('"Yeni Oyun" start screen\'e döner', async () => {
+    const user = await startGame();
+    act(() => { jest.advanceTimersByTime(240_000); });
+    await user.click(screen.getByRole("button", { name: "Yeni Oyun" }));
+    // Start screen görünür
+    expect(screen.getByText("Yeni Oyun Başlat")).toBeInTheDocument();
+  });
+
+  it('"Yeni Oyun" sonrası başlatınca skor sıfırlanır', async () => {
     const user = await startGame();
     await submitAnswer(user, "kedi"); // +400 puan
     await user.click(screen.getByRole("button", { name: "Devam Et" }));
     act(() => { jest.advanceTimersByTime(240_000); });
     await user.click(screen.getByRole("button", { name: "Yeni Oyun" }));
+    await user.click(screen.getByText("Yeni Oyun Başlat"));
     expect(screen.getByText("Toplam Puan: 0")).toBeInTheDocument();
   });
 
-  it('"Yeni Oyun" sonrası süre sıfırlanır', async () => {
+  it('"Yeni Oyun" sonrası başlatınca süre sıfırlanır', async () => {
     const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
     await user.click(screen.getByRole("button", { name: "Yeni Oyun" }));
+    await user.click(screen.getByText("Yeni Oyun Başlat"));
     expect(screen.getByText("Süre: 4:00")).toBeInTheDocument();
   });
 
-  it("oyun kodu ekranda gösterilir", async () => {
+  it("oyun kodu ekranda gösterilir (oyun başlarken)", async () => {
     await startGame();
     expect(screen.getByText(/Oyun kodu:/)).toBeInTheDocument();
+  });
+
+  it("başlangıç ekranında pyun kodu gösterilir", () => {
+    render(<GameScreen />);
+    // pendingCode: 5 karakterlik format kontrolü
+    const codeEl = screen.getByLabelText("Oyun kodu");
+    expect(codeEl.textContent).toMatch(/^[A-Z2-9]{5}$/);
   });
 
   it("negatif final skor kırmızı class alır", async () => {
@@ -507,11 +525,104 @@ describe("Yarışma / Oyun kodu sistemi", () => {
     expect(screen.getByRole("button", { name: "Oyna" })).not.toBeDisabled();
   });
 
+  it("geçersiz karakter (0) içeren kodla hata mesajı gösterilir", async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<GameScreen />);
+    const codeInput = screen.getByPlaceholderText(/Oyun kodu girin/i);
+    await user.type(codeInput, "A0BCD");
+    await user.click(screen.getByRole("button", { name: "Oyna" }));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/geçersiz karakter/i);
+  });
+
+  it("geçersiz karakter (O) içeren kodla hata mesajı gösterilir", async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<GameScreen />);
+    const codeInput = screen.getByPlaceholderText(/Oyun kodu girin/i);
+    await user.type(codeInput, "OABCD");
+    await user.click(screen.getByRole("button", { name: "Oyna" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/geçersiz karakter/i);
+  });
+
+  it("geçerli charset ama yanlış checksum hata mesajı gösterilir", async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<GameScreen />);
+    const codeInput = screen.getByPlaceholderText(/Oyun kodu girin/i);
+    const prefix = "ABCD";
+    const correctCheck = codeCheckChar(prefix);
+    const wrongCheck = "ABCDEFGHJKMNPQRSTUVWXYZ23456789".split("").find((ch) => ch !== correctCheck)!;
+    await user.type(codeInput, prefix + wrongCheck);
+    await user.click(screen.getByRole("button", { name: "Oyna" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/bulunamadı/i);
+  });
+
+  it("geçersiz koddan sonra tekrar yazınca hata mesajı temizlenir", async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<GameScreen />);
+    const codeInput = screen.getByPlaceholderText(/Oyun kodu girin/i);
+    await user.type(codeInput, "A0BCD");
+    await user.click(screen.getByRole("button", { name: "Oyna" }));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    // Alanı temizleyince hata da temizlenmeli
+    await user.clear(codeInput);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("oyun sonu ekranında oyun kodu görüntülenir", async () => {
     await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
     // Oyun bittikten sonra kod kutusu görünmeli
     expect(screen.getByText(/Arkadaşına bu kodu ver/)).toBeInTheDocument();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe("Joker - tüm harfler açıldığında", () => {
+  async function useAllJokers(user: ReturnType<typeof userEvent.setup>, count: number) {
+    const jokerBtn = screen.getByRole("button", { name: "Joker (Harf Aç)" });
+    for (let i = 0; i < count; i++) {
+      await user.click(jokerBtn);
+    }
+  }
+
+  it("tüm harfler açılınca giriş alanı devre dışı olur", async () => {
+    const user = await startGame();
+    await useAllJokers(user, 4); // "kedi" = 4 harf
+    expect(screen.getByPlaceholderText("Kelimeyi yazın")).toBeDisabled();
+  });
+
+  it("tüm harfler açılınca süre durur ('Devam Et' görünür)", async () => {
+    const user = await startGame();
+    await useAllJokers(user, 4);
+    expect(screen.getByRole("button", { name: "Devam Et" })).toBeInTheDocument();
+  });
+
+  it("tüm harfler açılınca toplam puan joker maliyetini yansıtır (-400)", async () => {
+    const user = await startGame();
+    await useAllJokers(user, 4);
+    expect(screen.getByText("Toplam Puan: -400")).toBeInTheDocument();
+    // Süre ilerletince de değişmemeli (timer durdu)
+    act(() => { jest.advanceTimersByTime(30_000); });
+    expect(screen.getByText("Toplam Puan: -400")).toBeInTheDocument();
+  });
+
+  it("tüm harfler açılınca 'Tüm harfler açıldı!' mesajı çıkar", async () => {
+    const user = await startGame();
+    await useAllJokers(user, 4);
+    expect(screen.getByText("Tüm harfler açıldı!")).toBeInTheDocument();
+  });
+
+  it("tüm harfler açılınca 'Devam Et' ile sonraki soruya geçilir", async () => {
+    const user = await startGame();
+    await useAllJokers(user, 4);
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
+    expect(screen.getByText(/Soru 2 \//)).toBeInTheDocument();
+  });
+
+  it("tüm harfler açılınca joker butonu disabled olur", async () => {
+    const user = await startGame();
+    await useAllJokers(user, 4);
+    expect(screen.getByRole("button", { name: "Joker (Harf Aç)" })).toBeDisabled();
   });
 });
 

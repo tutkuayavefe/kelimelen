@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { generateQuestions, Question } from "../data/questions";
 import { normalizeAnswer } from "../lib/normalizeAnswer";
-import { generateGameCode } from "../lib/seededRandom";
+import { generateGameCode, hasValidChars, isValidGameCode } from "../lib/seededRandom";
 
 const TOTAL_TIME = 240; // 4 minutes in seconds
 const MAX_ATTEMPTS = 3;
@@ -29,6 +29,9 @@ export default function GameScreen() {
   // Yarışma sistemi
   const [activeGameCode, setActiveGameCode] = useState<string>("");
   const [challengeInput, setChallengeInput] = useState("");
+  const [codeError, setCodeError] = useState("");
+  const [pendingCode, setPendingCode] = useState<string>(() => generateGameCode());
+  const [codeCopied, setCodeCopied] = useState(false);
 
   const currentQuestion: Question = gameQuestions[currentQuestionIndex];
 
@@ -110,10 +113,9 @@ export default function GameScreen() {
     return () => clearInterval(timer);
   }, [isPaused, attemptsLeft, gameStarted, showCorrectAnswer, currentQuestion, currentQuestionIndex]);
 
-  const handleStartGame = (code?: string) => {
-    const gameCode = code ?? generateGameCode();
-    const newQuestions = generateQuestions(gameCode);
-    setActiveGameCode(gameCode);
+  const handleStartGame = (code: string) => {
+    const newQuestions = generateQuestions(code);
+    setActiveGameCode(code);
     setChallengeInput("");
     setGameQuestions(newQuestions);
     setGameStarted(true);
@@ -142,12 +144,18 @@ export default function GameScreen() {
     if (unrevealedIndices.length === 0) return;
 
     const randomIndex = unrevealedIndices[Math.floor(Math.random() * unrevealedIndices.length)];
-    setRevealed((prev) => {
-      const newRevealed = [...prev];
-      newRevealed[randomIndex] = true;
-      return newRevealed;
-    });
-    setCurrentScore((prev) => Math.max(0, prev - 100));
+    const newRevealed = [...revealed];
+    newRevealed[randomIndex] = true;
+    setRevealed(newRevealed);
+    setCurrentScore((prev) => prev - 100);
+    setTotalScore((prev) => prev - 100);
+
+    if (newRevealed.every((r) => r)) {
+      setIsPaused(true);
+      setShowCorrectAnswer(true);
+      setStatus("Tüm harfler açıldı!");
+      setFeedbackType("");
+    }
   };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -216,6 +224,35 @@ export default function GameScreen() {
     }
   };
 
+  const handleGoToStart = () => {
+    setPendingCode(generateGameCode());
+    setCodeCopied(false);
+    setGameStarted(false);
+    setGameOver(false);
+    setTotalScore(0);
+    setTimeLeft(TOTAL_TIME);
+    setCurrentQuestionIndex(0);
+    setInput("");
+    setStatus("");
+    setFeedbackType("");
+    setShowCorrectAnswer(false);
+    setIsPaused(false);
+    setActiveGameCode("");
+    setChallengeInput("");
+    setCodeError("");
+    pausedSecondsRef.current = 0;
+  };
+
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(pendingCode);
+      setCodeCopied(true);
+      setTimeout(() => setCodeCopied(false), 2000);
+    } catch {
+      // clipboard API mevcut değil (güvensiz bağlam vs.)
+    }
+  };
+
   const hasUnrevealed = revealed.some((rev) => !rev);
   const canUseJoker = !isPaused && !gameOver && !showCorrectAnswer;
 
@@ -231,29 +268,74 @@ export default function GameScreen() {
             Toplam süre: 4 dakika. Joker ile harf açabilirsiniz. Süreyi durdurduğunuzda 15 saniye içinde cevap girmezseniz bir hak kaybedersiniz.
           </p>
 
+          {/* Oyun kodu - başlamadan önce göster */}
+          <div className="mt-6 rounded-xl bg-white border border-indigo-200 p-4 text-center">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">
+              Oyun Kodun
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <span
+                aria-label="Oyun kodu"
+                className="font-mono text-3xl font-bold tracking-widest text-indigo-600"
+              >
+                {pendingCode}
+              </span>
+              <button
+                onClick={handleCopyCode}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+              >
+                {codeCopied ? "Kopyalandı ✓" : "Kopyala"}
+              </button>
+              <button
+                onClick={() => { setPendingCode(generateGameCode()); setCodeCopied(false); }}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+              >
+                Yeni Kod
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              Bu kodu arkadaşınla paylaş, aynı anda yarışın!
+            </p>
+          </div>
+
           <button
-            onClick={() => handleStartGame()}
-            className="mt-6 w-full rounded-lg bg-indigo-600 px-8 py-3 text-lg font-semibold text-white shadow-lg transition hover:bg-indigo-700"
+            onClick={() => handleStartGame(pendingCode)}
+            className="mt-4 w-full rounded-lg bg-indigo-600 px-8 py-3 text-lg font-semibold text-white shadow-lg transition hover:bg-indigo-700"
           >
             Yeni Oyun Başlat
           </button>
 
-          {/* Arkadaşla yarışma bölümü */}
+          {/* Arkadaşın kodu var mı? */}
           <div className="mt-6 border-t border-slate-200 pt-6">
             <p className="text-sm font-semibold text-slate-700 text-center mb-3">
-              Arkadaşının oyununu tekrarlamak ister misin?
+              Arkadaşının kodu var mı?
             </p>
             <div className="flex gap-2">
               <input
                 value={challengeInput}
-                onChange={(e) => setChallengeInput(e.target.value.toUpperCase().trim())}
+                onChange={(e) => {
+                  setChallengeInput(e.target.value.toUpperCase().trim());
+                  setCodeError("");
+                }}
                 placeholder="Oyun kodu girin (ör. A7X2K)"
                 maxLength={5}
-                className="flex-1 rounded-lg border border-slate-300 px-4 py-2 text-slate-800 font-mono tracking-widest uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                className={`flex-1 rounded-lg border px-4 py-2 text-slate-800 font-mono tracking-widest uppercase focus:outline-none focus:ring-2 focus:ring-indigo-100 ${
+                  codeError
+                    ? "border-red-400 focus:border-red-400"
+                    : "border-slate-300 focus:border-indigo-500"
+                }`}
               />
               <button
                 onClick={() => {
-                  if (challengeInput.length === 5) handleStartGame(challengeInput);
+                  if (!hasValidChars(challengeInput)) {
+                    setCodeError("Geçersiz karakter içeriyor. (0, O, 1, I, L kullanılamaz)");
+                    return;
+                  }
+                  if (!isValidGameCode(challengeInput)) {
+                    setCodeError("Oyun kodu bulunamadı. Arkadaşından doğru kodu al.");
+                    return;
+                  }
+                  handleStartGame(challengeInput);
                 }}
                 disabled={challengeInput.length !== 5}
                 className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-40"
@@ -261,6 +343,11 @@ export default function GameScreen() {
                 Oyna
               </button>
             </div>
+            {codeError && (
+              <p role="alert" className="mt-2 text-sm text-red-600">
+                {codeError}
+              </p>
+            )}
           </div>
         </div>
       </section>
@@ -403,7 +490,7 @@ export default function GameScreen() {
             )}
             <div className="mt-4 flex flex-wrap justify-center gap-3">
               <button
-                onClick={() => handleStartGame()}
+                onClick={handleGoToStart}
                 className="rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
               >
                 Yeni Oyun
