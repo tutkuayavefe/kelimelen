@@ -7,6 +7,21 @@ const TOTAL_TIME = 240; // 4 minutes in seconds
 const MAX_ATTEMPTS = 3;
 const PAUSE_TIMEOUT = 15; // 15 seconds
 
+/**
+ * Türkçe-duyarlı cevap normalleştirme:
+ * - toLocaleLowerCase("tr-TR") ile I→ı, İ→i doğru çevrilir (i/ı ayrımı korunur)
+ * - Şapkalı harfler (â,î,û,ê,ô) karşılıklarına (a,i,u,e,o) eşitlenir
+ */
+function normalizeAnswer(str: string): string {
+  return str
+    .toLocaleLowerCase("tr-TR")
+    .replace(/â/g, "a")
+    .replace(/î/g, "i")
+    .replace(/û/g, "u")
+    .replace(/ê/g, "e")
+    .replace(/ô/g, "o");
+}
+
 export default function GameScreen() {
   const [gameStarted, setGameStarted] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -149,10 +164,10 @@ export default function GameScreen() {
       return;
     }
 
-    const answer = input.trim().toLowerCase();
+    const answer = normalizeAnswer(input.trim());
     setAttemptsList((prev) => [...prev, answer]);
 
-    const isCorrect = answer === currentQuestion.answer.toLowerCase();
+    const isCorrect = answer === normalizeAnswer(currentQuestion.answer);
 
     if (isCorrect) {
       setTotalScore((prev) => prev + currentScore);
