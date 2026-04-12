@@ -38,7 +38,7 @@ export default function GameScreen() {
   // Initialize revealed and currentScore when question changes
   useEffect(() => {
     if (!gameStarted) return;
-    setRevealed(new Array(currentQuestion.letterCount).fill(false));
+    setRevealed(currentQuestion.answer.split('').map((c) => c === ' '));
     setCurrentScore(currentQuestion.baseScore);
     setInput("");
     setStatus("");
@@ -124,7 +124,7 @@ export default function GameScreen() {
     setTotalScore(0);
     setCurrentQuestionIndex(0);
     // Explicitly reset per-question state in case currentQuestionIndex doesn't change
-    setRevealed(new Array(newQuestions[0].letterCount).fill(false));
+    setRevealed(newQuestions[0].answer.split('').map((c) => c === ' '));
     setCurrentScore(newQuestions[0].baseScore);
     setAttemptsLeft(MAX_ATTEMPTS);
     setAttemptsList([]);
@@ -203,7 +203,7 @@ export default function GameScreen() {
         const nextIndex = currentQuestionIndex + 1;
         const nextQuestion = gameQuestions[nextIndex];
         setCurrentQuestionIndex(nextIndex);
-        setRevealed(new Array(nextQuestion.letterCount).fill(false));
+        setRevealed(nextQuestion.answer.split('').map((c) => c === ' '));
         setCurrentScore(nextQuestion.baseScore);
         setAttemptsLeft(MAX_ATTEMPTS);
         setAttemptsList([]);
@@ -393,23 +393,32 @@ export default function GameScreen() {
         <div className="mt-6 text-slate-900">
           <p className="mb-2 font-semibold">Kelime:</p>
           <div className="flex flex-wrap gap-3">
-            {revealed.map((rev, index) => (
-              <div
-                key={index}
-                style={{
-                  clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
-                  width: "52px",
-                  height: "58px",
-                }}
-                className={`flex items-center justify-center text-lg font-bold transition-colors duration-300 ${
-                  rev
-                    ? "bg-indigo-600 text-white"
-                    : "bg-slate-200 text-slate-400"
-                }`}
-              >
-                {rev ? currentQuestion.answer[index].toUpperCase() : ""}
-              </div>
-            ))}
+            {currentQuestion.answer.split('').map((char, index) => {
+              if (char === ' ') {
+                return (
+                  <div key={index} className="flex items-center self-center" aria-label="boşluk">
+                    <div className="h-1 w-6 rounded bg-slate-400" />
+                  </div>
+                );
+              }
+              return (
+                <div
+                  key={index}
+                  style={{
+                    clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
+                    width: "52px",
+                    height: "58px",
+                  }}
+                  className={`flex items-center justify-center text-lg font-bold transition-colors duration-300 ${
+                    revealed[index]
+                      ? "bg-indigo-600 text-white"
+                      : "bg-slate-200 text-slate-400"
+                  }`}
+                >
+                  {revealed[index] ? char.toLocaleUpperCase("tr-TR") : ""}
+                </div>
+              );
+            })}
           </div>
         </div>
 

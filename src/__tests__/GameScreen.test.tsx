@@ -236,10 +236,10 @@ describe("Joker (Harf Aç)", () => {
   it("jokerden sonra bir harf açılır (hexagonda harf görünür)", async () => {
     const user = await startGame();
     await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" }));
-    // "kedi" harfleri: K, E, D, İ — revealed hexagon exactly 1 uppercase single char
-    const revealedLetters = screen.queryAllByText(/^[KEDI]$/i);
+    // "kedi" Türkçe büyük harf: K, E, D, İ (i→İ, noktalı I)
+    const revealedLetters = screen.queryAllByText(/^[KEDİ]$/);
     const uppercaseRevealed = revealedLetters.filter(
-      (el) => el.textContent === el.textContent?.toUpperCase() && el.textContent?.trim() !== ""
+      (el) => el.textContent === el.textContent?.toLocaleUpperCase("tr-TR") && el.textContent?.trim() !== ""
     );
     expect(uppercaseRevealed.length).toBeGreaterThanOrEqual(1);
   });
@@ -705,5 +705,66 @@ describe("Türkçe karakter normalizasyonu", () => {
     await user.click(screen.getByText("Yeni Oyun Başlat"));
     await submitAnswer(user, "ISITMAK"); // I→ı, büyük S T M A K → küçük
     expect(screen.getByText(/Doğru! Harika!/)).toBeInTheDocument();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe("Bileşik kelime (boşluklu cevap) gösterimi", () => {
+  beforeEach(() => {
+    mockGenerateQuestions.mockReturnValue([
+      { id: 1, clue: "Mum gibi düz.", answer: "mum gibi", letterCount: 8, baseScore: 800 },
+      ...MOCK_QUESTIONS.slice(2),
+    ]);
+  });
+
+  it("boşluk pozisyonu için görsel ayırıcı render edilir", async () => {
+    await startGame();
+    expect(screen.getByLabelText("boşluk")).toBeInTheDocument();
+  });
+
+  it("boşluk ayırıcısı harf kutusu değildir (clipPath yok)", async () => {
+    await startGame();
+    const spacer = screen.getByLabelText("boşluk") as HTMLElement;
+    expect(spacer.style.clipPath).toBeFalsy();
+  });
+
+  it("bileşik kelime için mektup kutuları (boşluk hariç 7 kutu) render edilir", async () => {
+    await startGame();
+    // "mum gibi" → 7 letter boxes + 1 spacer; letter boxes have width:52px style
+    const allDivs = document.querySelectorAll('[style*="width: 52px"]');
+    expect(allDivs).toHaveLength(7);
+  });
+
+  it("bileşik kelime cevabı boşlukla birlikte doğru kabul edilir", async () => {
+    const user = await startGame();
+    await submitAnswer(user, "mum gibi");
+    expect(screen.getByText(/Doğru! Harika!/)).toBeInTheDocument();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe("Harf kutusu Türkçe büyük harf görüntüsü", () => {
+  it("joker ile açılan 'i' harfi 'İ' olarak gösterilir (noktalı büyük I)", async () => {
+    mockGenerateQuestions.mockReturnValue([
+      { id: 1, clue: "test", answer: "iiii", letterCount: 4, baseScore: 400 },
+      ...MOCK_QUESTIONS.slice(2),
+    ]);
+    const randomSpy = jest.spyOn(Math, "random").mockReturnValue(0);
+    const user = await startGame();
+    await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" }));
+    expect(screen.getByText("İ")).toBeInTheDocument();
+    randomSpy.mockRestore();
+  });
+
+  it("joker ile açılan 'ı' harfi 'I' olarak gösterilir (noktasız büyük I)", async () => {
+    mockGenerateQuestions.mockReturnValue([
+      { id: 1, clue: "test", answer: "ıkkk", letterCount: 4, baseScore: 400 },
+      ...MOCK_QUESTIONS.slice(2),
+    ]);
+    const randomSpy = jest.spyOn(Math, "random").mockReturnValue(0);
+    const user = await startGame();
+    await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" }));
+    expect(screen.getByText("I")).toBeInTheDocument();
+    randomSpy.mockRestore();
   });
 });

@@ -92,7 +92,7 @@ Kelimeler 4 ile 10 harf arasında değişir. Her oyun 14 sorudan oluşur ve topl
   - 9 harf → 900 puan
   - 10 harf → 1000 puan
 - Soru ekrana geldiğinde **currentScore = baseScore** ile başlar.
-- Her joker kullanımı currentScore'u 100 azaltır (minimum 0'a kadar düşebilir).
+- Her joker kullanımı hem `currentScore`'u hem de `totalScore`'u 100 azaltır (zemin yoktur; negatife düşebilir).
 - Doğru tahmin yapılırsa `totalScore += currentScore` (o anki soru puanı eklenir).
 - Tüm haklar başarısız biterse `totalScore -= baseScore` (taban puan ceza olarak düşülür).
 - Toplam puan **negatife** düşebilir.
@@ -113,8 +113,9 @@ Kelimeler 4 ile 10 harf arasında değişir. Her oyun 14 sorudan oluşur ve topl
 ### 5.5 Joker (Harf Aç)
 - Turuncu "Joker (Harf Aç)" butonuna basılır.
 - Henüz açılmamış harfler arasından **rastgele bir tanesi** açılır (hexagon şeklinde gösterilir).
-- Joker kullanımı başına `currentScore -= 100` (Math.max(0, ...) korumasıyla, yani 0'ın altına düşmez).
-- Joker şu durumlarda kullanılamaz: oyun duraklatılmışsa, `showCorrectAnswer` aktifse veya tüm harfler zaten açıksa.
+- Joker kullanımı başına `currentScore -= 100` ve `totalScore -= 100` uygulanır; herhangi bir zemin (Math.max) yoktur, her ikisi de negatife düşebilir.
+- **Bileşik kelimeler** (örn. `mum gibi`): boşluk pozisyonları baştan açık (`revealed = true`) sayılır ve joker bu pozisyonları seçemez; ekranda hexagon yerine ince yatay bir çizgi gösterilir.
+- Joker şu durumlarda kullanılamaz: oyun duraklatılmışsa, `showCorrectAnswer` aktifse veya tüm (harf) pozisyonlar zaten açıksa.
 
 ### 5.6 Duraklat / Devam Et
 - "Duraklat" butonuna basıldığında sayaç durur ve giriş devre dışına girmez; oyuncu cevap girebilir.
@@ -156,8 +157,10 @@ Kelimeler 4 ile 10 harf arasında değişir. Her oyun 14 sorudan oluşur ve topl
 | `i` yerine `ı` (veya tersi) yazılırsa | **Yanlış** sayılır; bunlar Türkçe'de farklı harftir |
 | `ö`, `ü`, `ş`, `ğ`, `ç` yerine `o`, `u`, `s`, `g`, `c` yazılırsa | **Yanlış** sayılır; bu karakterler normalize edilmez |
 | Şapkalı harf gereken yerde (`â`, `î`, `û`) şapkasız yazılırsa | **Doğru** sayılır; normalizasyon her iki tarafta uygulanır |
-| Joker currentScore'u sıfırın altına mi düşürür? | Hayır; `Math.max(0, prev - 100)` koruması var |
-| Joker tüm harfler açıkken kullanılmaya çalışılırsa | Buton disabled olur (fonksiyona girilmez) |
+| Joker currentScore / totalScore'u sıfırın altına düşürür mü? | **Evet**; herhangi bir zemin yok, her ikisi de negatife düşebilir |
+| Joker tüm **harf** pozisyonları açıkken kullanılmaya çalışılırsa | Buton disabled olur (fonksiyona girilmez) |
+| Bileşik kelimede ("mum gibi") boşluk pozisyonu nasıl gösterilir? | Hexagon değil, ince yatay çizgi (görsel ayırıcı) render edilir; joker bu pozisyonu seçemez |
+| Harf kutusu gösteriminde `i` → büyük harf nasıl çevrilir? | `toLocaleUpperCase("tr-TR")` ile — `i` → `İ` (noktalı), `ı` → `I` (noktasız) |
 | Duraklat + son hak + 15 saniye | `totalScore -= baseScore`, 3 sn sonra otomatik geçiş |
 | Duraklat + 15 saniye + hak > 1 | 1 hak düşer, duraklama sayacı sıfırlanır, oyun duraklatılı kalmaya devam eder |
 | "Devam Et" butonuna `showCorrectAnswer` olmadan basılırsa | Duraklatma sadece kaldırılır, soru değişmez |
