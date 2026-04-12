@@ -35,7 +35,7 @@ const MOCK_QUESTIONS = [
 async function startGame() {
   const user = userEvent.setup({ delay: null });
   render(<GameScreen />);
-  await user.click(screen.getByText("Oyunu Başlat"));
+  await user.click(screen.getByText("Yeni Oyun Başlat"));
   return user;
 }
 
@@ -60,9 +60,9 @@ afterEach(() => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe("Başlangıç ekranı", () => {
-  it('"Oyunu Başlat" butonu görünür', () => {
+  it('"Yeni Oyun Başlat" butonu görünür', () => {
     render(<GameScreen />);
-    expect(screen.getByText("Oyunu Başlat")).toBeInTheDocument();
+    expect(screen.getByText("Yeni Oyun Başlat")).toBeInTheDocument();
   });
 
   it("oyun başlamadan skor, süre ve soru alanı görünmez", () => {
@@ -439,26 +439,37 @@ describe("Oyun sonu", () => {
     expect(screen.getByText(/Final Skor:/)).toBeInTheDocument();
   });
 
-  it('"Tekrar Oyna" butonu görünür', async () => {
+  it('"Yeni Oyun" butonu görünür', async () => {
     await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
-    expect(screen.getByRole("button", { name: "Tekrar Oyna" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Yeni Oyun" })).toBeInTheDocument();
   });
 
-  it('"Tekrar Oyna" yeni oyun başlatır ve skor sıfırlanır', async () => {
+  it('"Aynı Oyunu Tekrar Oyna" butonu görünür', async () => {
+    await startGame();
+    act(() => { jest.advanceTimersByTime(240_000); });
+    expect(screen.getByRole("button", { name: "Aynı Oyunu Tekrar Oyna" })).toBeInTheDocument();
+  });
+
+  it('"Yeni Oyun" başlatır ve skor sıfırlanır', async () => {
     const user = await startGame();
     await submitAnswer(user, "kedi"); // +400 puan
     await user.click(screen.getByRole("button", { name: "Devam Et" }));
     act(() => { jest.advanceTimersByTime(240_000); });
-    await user.click(screen.getByRole("button", { name: "Tekrar Oyna" }));
+    await user.click(screen.getByRole("button", { name: "Yeni Oyun" }));
     expect(screen.getByText("Toplam Puan: 0")).toBeInTheDocument();
   });
 
-  it('"Tekrar Oyna" sonrası süre sıfırlanır', async () => {
+  it('"Yeni Oyun" sonrası süre sıfırlanır', async () => {
     const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
-    await user.click(screen.getByRole("button", { name: "Tekrar Oyna" }));
+    await user.click(screen.getByRole("button", { name: "Yeni Oyun" }));
     expect(screen.getByText("Süre: 4:00")).toBeInTheDocument();
+  });
+
+  it("oyun kodu ekranda gösterilir", async () => {
+    await startGame();
+    expect(screen.getByText(/Oyun kodu:/)).toBeInTheDocument();
   });
 
   it("negatif final skor kırmızı class alır", async () => {
@@ -473,6 +484,34 @@ describe("Oyun sonu", () => {
     act(() => { jest.advanceTimersByTime(240_000); });
     const scoreEl = screen.getByText("-400");
     expect(scoreEl.className).toMatch(/red/);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe("Yarışma / Oyun kodu sistemi", () => {
+  it("başlangıç ekranında kod giriş alanı vardır", () => {
+    render(<GameScreen />);
+    expect(screen.getByPlaceholderText(/Oyun kodu girin/i)).toBeInTheDocument();
+  });
+
+  it("5 karakterden kısa kodla 'Oyna' butonu disabled", () => {
+    render(<GameScreen />);
+    expect(screen.getByRole("button", { name: "Oyna" })).toBeDisabled();
+  });
+
+  it("5 karakterlik kodla 'Oyna' butonu aktif olur", async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<GameScreen />);
+    const codeInput = screen.getByPlaceholderText(/Oyun kodu girin/i);
+    await user.type(codeInput, "ABCDE");
+    expect(screen.getByRole("button", { name: "Oyna" })).not.toBeDisabled();
+  });
+
+  it("oyun sonu ekranında oyun kodu görüntülenir", async () => {
+    await startGame();
+    act(() => { jest.advanceTimersByTime(240_000); });
+    // Oyun bittikten sonra kod kutusu görünmeli
+    expect(screen.getByText(/Arkadaşına bu kodu ver/)).toBeInTheDocument();
   });
 });
 
@@ -492,7 +531,7 @@ describe("Türkçe karakter normalizasyonu", () => {
     ]);
     const user = userEvent.setup({ delay: null });
     render(<GameScreen />);
-    await user.click(screen.getByText("Oyunu Başlat"));
+    await user.click(screen.getByText("Yeni Oyun Başlat"));
     await submitAnswer(user, "İSTEK"); // İ → i, S→s, T→t, E→e, K→k
     expect(screen.getByText(/Doğru! Harika!/)).toBeInTheDocument();
   });
@@ -504,7 +543,7 @@ describe("Türkçe karakter normalizasyonu", () => {
     ]);
     const user = userEvent.setup({ delay: null });
     render(<GameScreen />);
-    await user.click(screen.getByText("Oyunu Başlat"));
+    await user.click(screen.getByText("Yeni Oyun Başlat"));
     await submitAnswer(user, "katip"); // â → a ile eşleşmeli
     expect(screen.getByText(/Doğru! Harika!/)).toBeInTheDocument();
   });
@@ -516,7 +555,7 @@ describe("Türkçe karakter normalizasyonu", () => {
     ]);
     const user = userEvent.setup({ delay: null });
     render(<GameScreen />);
-    await user.click(screen.getByText("Oyunu Başlat"));
+    await user.click(screen.getByText("Yeni Oyun Başlat"));
     await submitAnswer(user, "ıstemek"); // ı ≠ i → yanlış
     expect(screen.getByText(/Yanlış!/)).toBeInTheDocument();
   });
@@ -528,7 +567,7 @@ describe("Türkçe karakter normalizasyonu", () => {
     ]);
     const user = userEvent.setup({ delay: null });
     render(<GameScreen />);
-    await user.click(screen.getByText("Oyunu Başlat"));
+    await user.click(screen.getByText("Yeni Oyun Başlat"));
     await submitAnswer(user, "isitmak"); // i ≠ ı → yanlış
     expect(screen.getByText(/Yanlış!/)).toBeInTheDocument();
   });
@@ -540,7 +579,7 @@ describe("Türkçe karakter normalizasyonu", () => {
     ]);
     const user = userEvent.setup({ delay: null });
     render(<GameScreen />);
-    await user.click(screen.getByText("Oyunu Başlat"));
+    await user.click(screen.getByText("Yeni Oyun Başlat"));
     await submitAnswer(user, "ogrenci"); // ö ≠ o → yanlış
     expect(screen.getByText(/Yanlış!/)).toBeInTheDocument();
   });
@@ -552,7 +591,7 @@ describe("Türkçe karakter normalizasyonu", () => {
     ]);
     const user = userEvent.setup({ delay: null });
     render(<GameScreen />);
-    await user.click(screen.getByText("Oyunu Başlat"));
+    await user.click(screen.getByText("Yeni Oyun Başlat"));
     await submitAnswer(user, "ISITMAK"); // I→ı, büyük S T M A K → küçük
     expect(screen.getByText(/Doğru! Harika!/)).toBeInTheDocument();
   });

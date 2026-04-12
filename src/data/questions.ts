@@ -18,6 +18,7 @@ import words7 from "./words/words7";
 import words8 from "./words/words8";
 import words9 from "./words/words9";
 import words10 from "./words/words10";
+import { seededShuffle, prngFromCode } from "../lib/seededRandom";
 
 const wordBank: Record<number, WordEntry[]> = {
   4: words4,
@@ -29,22 +30,21 @@ const wordBank: Record<number, WordEntry[]> = {
   10: words10,
 };
 
-function shuffle<T>(array: T[]): T[] {
-  const arr = [...array];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
+/**
+ * gameCode verilirse aynı kod her zaman aynı soru setini üretir.
+ * gameCode verilmezse Math.random ile rastgele üretilir.
+ */
+export function generateQuestions(gameCode?: string): Question[] {
+  const rand = gameCode
+    ? prngFromCode(gameCode)
+    : () => Math.random();
 
-export function generateQuestions(): Question[] {
   const questions: Question[] = [];
   let id = 1;
 
   for (let letterCount = 4; letterCount <= 10; letterCount++) {
     const pool = wordBank[letterCount];
-    const picked = shuffle(pool).slice(0, 2);
+    const picked = seededShuffle(pool, rand).slice(0, 2);
     for (const entry of picked) {
       questions.push({
         id: id++,

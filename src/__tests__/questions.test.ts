@@ -94,4 +94,38 @@ describe("generateQuestions", () => {
     }
     expect(gotDifferent).toBe(true);
   });
+
+  // ─── Seed / Oyun kodu ─────────────────────────────────────────────────────
+  it("aynı gameCode her zaman aynı soru setini üretir", () => {
+    const a = generateQuestions("TESTX").map((q) => q.answer).join(",");
+    const b = generateQuestions("TESTX").map((q) => q.answer).join(",");
+    expect(a).toBe(b);
+  });
+
+  it("farklı gameCode farklı soru seti üretir", () => {
+    const a = generateQuestions("AAAAA").map((q) => q.answer).join(",");
+    const b = generateQuestions("BBBBB").map((q) => q.answer).join(",");
+    expect(a).not.toBe(b);
+  });
+
+  it("gameCode büyük/küçük harf duyarsızdır (testx = TESTX)", () => {
+    const a = generateQuestions("testx").map((q) => q.answer).join(",");
+    const b = generateQuestions("TESTX").map((q) => q.answer).join(",");
+    expect(a).toBe(b);
+  });
+
+  it("seed'li soru seti de 14 soru döner", () => {
+    expect(generateQuestions("HELLO")).toHaveLength(14);
+  });
+
+  it("seed'li soru seti de harf dağılımını korur", () => {
+    const questions = generateQuestions("HELLO");
+    const counts: Record<number, number> = {};
+    for (const q of questions) {
+      counts[q.letterCount] = (counts[q.letterCount] ?? 0) + 1;
+    }
+    for (let len = 4; len <= 10; len++) {
+      expect(counts[len]).toBe(2);
+    }
+  });
 });

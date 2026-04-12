@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { generateQuestions, Question } from "../data/questions";
 import { normalizeAnswer } from "../lib/normalizeAnswer";
+import { generateGameCode } from "../lib/seededRandom";
 
 const TOTAL_TIME = 240; // 4 minutes in seconds
 const MAX_ATTEMPTS = 3;
@@ -25,6 +26,9 @@ export default function GameScreen() {
   const pausedSecondsRef = useRef(0);
   const [showCorrectAnswer, setShowCorrectAnswer] = useState(false);
   const [gameQuestions, setGameQuestions] = useState<Question[]>(() => generateQuestions());
+  // Yarışma sistemi
+  const [activeGameCode, setActiveGameCode] = useState<string>("");
+  const [challengeInput, setChallengeInput] = useState("");
 
   const currentQuestion: Question = gameQuestions[currentQuestionIndex];
 
@@ -106,8 +110,11 @@ export default function GameScreen() {
     return () => clearInterval(timer);
   }, [isPaused, attemptsLeft, gameStarted, showCorrectAnswer, currentQuestion, currentQuestionIndex]);
 
-  const handleStartGame = () => {
-    const newQuestions = generateQuestions();
+  const handleStartGame = (code?: string) => {
+    const gameCode = code ?? generateGameCode();
+    const newQuestions = generateQuestions(gameCode);
+    setActiveGameCode(gameCode);
+    setChallengeInput("");
     setGameQuestions(newQuestions);
     setGameStarted(true);
     setGameOver(false);
@@ -215,20 +222,46 @@ export default function GameScreen() {
   if (!gameStarted) {
     return (
       <section id="game" className="mx-auto max-w-4xl px-6 py-16 md:px-8">
-        <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-indigo-50 to-cyan-50 p-8 text-center shadow-sm">
-          <h2 className="text-3xl font-bold text-slate-900">Kelime Oyunu</h2>
-          <p className="mt-4 text-slate-600">
+        <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-indigo-50 to-cyan-50 p-8 shadow-sm">
+          <h2 className="text-3xl font-bold text-slate-900 text-center">Kelime Oyunu</h2>
+          <p className="mt-4 text-slate-600 text-center">
             14 sorudan oluşan bir oyun. Her soruya 3 hak vardır. Doğru tahmin ettiğinde puan kazanın, yanlış yaptığında puan kaybedersiniz.
           </p>
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-slate-500 text-center">
             Toplam süre: 4 dakika. Joker ile harf açabilirsiniz. Süreyi durdurduğunuzda 15 saniye içinde cevap girmezseniz bir hak kaybedersiniz.
           </p>
+
           <button
-            onClick={handleStartGame}
-            className="mt-6 rounded-lg bg-indigo-600 px-8 py-3 text-lg font-semibold text-white shadow-lg transition hover:bg-indigo-700"
+            onClick={() => handleStartGame()}
+            className="mt-6 w-full rounded-lg bg-indigo-600 px-8 py-3 text-lg font-semibold text-white shadow-lg transition hover:bg-indigo-700"
           >
-            Oyunu Başlat
+            Yeni Oyun Başlat
           </button>
+
+          {/* Arkadaşla yarışma bölümü */}
+          <div className="mt-6 border-t border-slate-200 pt-6">
+            <p className="text-sm font-semibold text-slate-700 text-center mb-3">
+              Arkadaşının oyununu tekrarlamak ister misin?
+            </p>
+            <div className="flex gap-2">
+              <input
+                value={challengeInput}
+                onChange={(e) => setChallengeInput(e.target.value.toUpperCase().trim())}
+                placeholder="Oyun kodu girin (ör. A7X2K)"
+                maxLength={5}
+                className="flex-1 rounded-lg border border-slate-300 px-4 py-2 text-slate-800 font-mono tracking-widest uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              />
+              <button
+                onClick={() => {
+                  if (challengeInput.length === 5) handleStartGame(challengeInput);
+                }}
+                disabled={challengeInput.length !== 5}
+                className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-40"
+              >
+                Oyna
+              </button>
+            </div>
+          </div>
         </div>
       </section>
     );
@@ -241,6 +274,11 @@ export default function GameScreen() {
         <p className="mt-2 text-sm text-slate-600">
           Soru {currentQuestionIndex + 1} / {gameQuestions.length}: {currentQuestion.clue}
         </p>
+        {activeGameCode && (
+          <p className="mt-1 text-xs text-slate-400">
+            Oyun kodu: <span className="font-mono font-semibold tracking-widest text-slate-600">{activeGameCode}</span>
+          </p>
+        )}
 
         <div className="mt-6 flex flex-wrap items-center gap-4">
           <span
@@ -357,12 +395,26 @@ export default function GameScreen() {
             <p className="mt-2 text-lg text-slate-700">
               Final Skor: <span className={totalScore < 0 ? "text-red-600" : "text-green-600"}>{totalScore}</span>
             </p>
-            <button
-              onClick={handleStartGame}
-              className="mt-4 rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
-            >
-              Tekrar Oyna
-            </button>
+            {activeGameCode && (
+              <div className="mt-4 rounded-lg bg-white border border-slate-200 px-4 py-3 inline-block">
+                <p className="text-xs text-slate-500 mb-1">Arkadaşına bu kodu ver, aynı oyunu oynasın:</p>
+                <p className="font-mono text-2xl font-bold tracking-widest text-indigo-600">{activeGameCode}</p>
+              </div>
+            )}
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
+              <button
+                onClick={() => handleStartGame()}
+                className="rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+              >
+                Yeni Oyun
+              </button>
+              <button
+                onClick={() => handleStartGame(activeGameCode)}
+                className="rounded-lg bg-emerald-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
+              >
+                Aynı Oyunu Tekrar Oyna
+              </button>
+            </div>
           </div>
         )}
       </div>
