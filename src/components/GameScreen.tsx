@@ -237,7 +237,10 @@ export default function GameScreen() {
                 Oyun Kodun
               </p>
               <div className="flex items-center justify-center gap-3">
-                <span className="font-mono text-3xl font-bold tracking-widest text-indigo-600">
+                <span
+                  aria-label="Oyun kodu"
+                  className="font-mono text-3xl font-bold tracking-widest text-indigo-600"
+                >
                   {pendingCode}
                 </span>
                 <div className="flex gap-1">
@@ -289,11 +292,11 @@ export default function GameScreen() {
                 <button
                   onClick={() => {
                     if (!hasValidChars(challengeInput)) {
-                      setCodeError("0, O, 1, I, L karakterleri kullanılamaz.");
+                      setCodeError("Geçersiz karakter içeriyor. (0, O, 1, I, L kullanılamaz)");
                       return;
                     }
                     if (!isValidGameCode(challengeInput)) {
-                      setCodeError("Geçersiz kod. Arkadaşından doğru kodu al.");
+                      setCodeError("Oyun kodu bulunamadı. Arkadaşından doğru kodu al.");
                       return;
                     }
                     handleStartGame(challengeInput);
