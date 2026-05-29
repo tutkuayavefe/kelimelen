@@ -276,6 +276,36 @@ describe("Joker (Harf Aç)", () => {
     await user.click(screen.getByRole("button", { name: "Duraklat" }));
     expect(screen.getByRole("button", { name: "Joker (Harf Aç)" })).toBeDisabled();
   });
+
+  it("2 joker + 3 yanlış → toplam kayıp en fazla baseScore olur (-400)", async () => {
+    const user = await startGame();
+    await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" })); // -100
+    await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" })); // -100 → currentScore=200, total=-200
+    await submitAnswer(user, "yanlis1");
+    await submitAnswer(user, "yanlis2");
+    await submitAnswer(user, "yanlis3"); // son hak → totalScore -= currentScore (200)
+    // -200 (joker) + -200 (fail) = -400, baseScore ile olsaydı -600 olurdu
+    expect(screen.getByText("Toplam Puan: -400")).toBeInTheDocument();
+  });
+
+  it("3 joker + 3 yanlış → toplam kayıp en fazla baseScore olur (-400)", async () => {
+    const user = await startGame();
+    await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" })); // currentScore=300
+    await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" })); // currentScore=200
+    await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" })); // currentScore=100
+    await submitAnswer(user, "y1");
+    await submitAnswer(user, "y2");
+    await submitAnswer(user, "y3"); // totalScore -= 100
+    // -300 (joker) + -100 (fail) = -400
+    expect(screen.getByText("Toplam Puan: -400")).toBeInTheDocument();
+  });
+
+  it("1 joker + doğru cevap → net puan (baseScore - jokerCost) olur (300)", async () => {
+    const user = await startGame();
+    await user.click(screen.getByRole("button", { name: "Joker (Harf Aç)" })); // total=-100, currentScore=300
+    await submitAnswer(user, "kedi"); // total += currentScore(300) → total = 200
+    expect(screen.getByText("Toplam Puan: 200")).toBeInTheDocument();
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -739,6 +769,89 @@ describe("Bileşik kelime (boşluklu cevap) gösterimi", () => {
     const user = await startGame();
     await submitAnswer(user, "mum gibi");
     expect(screen.getByText(/Doğru! Harika!/)).toBeInTheDocument();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe("14 soruyu tamamlama", () => {
+  async function completeAllQuestions(user: ReturnType<typeof userEvent.setup>) {
+    for (let i = 0; i < MOCK_QUESTIONS.length; i++) {
+      await submitAnswer(user, MOCK_QUESTIONS[i].answer);
+      if (i < MOCK_QUESTIONS.length - 1) {
+        await user.click(screen.getByRole("button", { name: "Devam Et" }));
+      }
+    }
+  }
+
+  it("14 soruyu doğru cevaplayıp son Devam Et'e basınca oyun biter", async () => {
+    const user = await startGame();
+    await completeAllQuestions(user);
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
+    expect(screen.getByText("Oyun Bitti!")).toBeInTheDocument();
+  });
+
+  it("14 soruyu doğru cevaplayınca final skor tüm baseScore'ların toplamıdır (9800)", async () => {
+    const user = await startGame();
+    await completeAllQuestions(user);
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
+    expect(screen.getByText("9800")).toBeInTheDocument();
+  });
+
+  it("son soruda doğru cevap sonrası Devam Et oyun bitti ekranını gösterir", async () => {
+    const user = await startGame();
+    await completeAllQuestions(user);
+    // Son soruda şu an showCorrectAnswer=true, gameOver=false
+    expect(screen.queryByText("Oyun Bitti!")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
+    expect(screen.getByText("Oyun Bitti!")).toBeInTheDocument();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe("Aynı Oyunu Tekrar Oyna", () => {
+  it("oyun bittikten sonra buton görünür", async () => {
+    await startGame();
+    act(() => { jest.advanceTimersByTime(240_000); });
+    expect(screen.getByRole("button", { name: "Aynı Oyunu Tekrar Oyna" })).toBeInTheDocument();
+  });
+
+  it("butona basınca oyun sıfırlanarak yeniden başlar", async () => {
+    const user = await startGame();
+    act(() => { jest.advanceTimersByTime(240_000); });
+    await user.click(screen.getByRole("button", { name: "Aynı Oyunu Tekrar Oyna" }));
+    expect(screen.getByText("Süre: 4:00")).toBeInTheDocument();
+    expect(screen.getByText("Toplam Puan: 0")).toBeInTheDocument();
+  });
+
+  it("tekrar oynadıktan sonra puan birikmesi doğru çalışır", async () => {
+    const user = await startGame();
+    await submitAnswer(user, "kedi"); // +400, showCorrectAnswer=true → timer dondurulur
+    await user.click(screen.getByRole("button", { name: "Devam Et" })); // timer çözülür
+    act(() => { jest.advanceTimersByTime(240_000); });
+    await user.click(screen.getByRole("button", { name: "Aynı Oyunu Tekrar Oyna" }));
+    expect(screen.getByText("Toplam Puan: 0")).toBeInTheDocument();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe("Tahmin listesi normalizasyonu", () => {
+  it("büyük harfle yazılan cevap tahmin listesinde küçük harfle gösterilir", async () => {
+    const user = await startGame();
+    await submitAnswer(user, "KEDİ");
+    // normalizeAnswer("KEDİ") → "kedi"
+    expect(screen.getByText("1. kedi")).toBeInTheDocument();
+  });
+
+  it("yanlış tahmin de normalize edilerek listeye eklenir", async () => {
+    const user = await startGame();
+    await submitAnswer(user, "YANLIŞ");
+    expect(screen.getByText("1. yanlış")).toBeInTheDocument();
+  });
+
+  it("şapkalı harfli tahmin düzleştirilerek gösterilir (â → a)", async () => {
+    const user = await startGame();
+    await submitAnswer(user, "yânlış");
+    expect(screen.getByText("1. yanlış")).toBeInTheDocument();
   });
 });
 

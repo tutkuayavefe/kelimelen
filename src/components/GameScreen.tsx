@@ -97,7 +97,7 @@ export default function GameScreen() {
           setShowCorrectAnswer(true);
           setStatus(`Haklarınız bitti! Doğru cevap: ${currentQuestion.answer}`);
           setFeedbackType("wrong");
-          setTotalScore((prev) => prev - currentQuestion.baseScore);
+          setTotalScore((prev) => prev - currentScore);
           setTimeout(() => {
             if (currentQuestionIndex < gameQuestions.length - 1) {
               setCurrentQuestionIndex((prev) => prev + 1);
@@ -111,7 +111,7 @@ export default function GameScreen() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isPaused, attemptsLeft, gameStarted, showCorrectAnswer, currentQuestion, currentQuestionIndex]);
+  }, [isPaused, attemptsLeft, gameStarted, showCorrectAnswer, currentQuestion, currentQuestionIndex, currentScore]);
 
   const handleStartGame = (code: string) => {
     const newQuestions = generateQuestions(code);
@@ -191,7 +191,7 @@ export default function GameScreen() {
         setIsPaused(true);
         setFeedbackType("wrong");
         setStatus(`Haklarınız bitti! Doğru cevap: ${currentQuestion.answer}`);
-        setTotalScore((prev) => prev - currentQuestion.baseScore);
+        setTotalScore((prev) => prev - currentScore);
       }
     }
   };
