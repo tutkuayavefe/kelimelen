@@ -5,9 +5,8 @@ import { generateQuestions, Question } from "../data/questions";
 import { normalizeAnswer } from "../lib/normalizeAnswer";
 import { generateGameCode, hasValidChars, isValidGameCode } from "../lib/seededRandom";
 
-const TOTAL_TIME = 240; // 4 minutes in seconds
-const MAX_ATTEMPTS = 3;
-const PAUSE_TIMEOUT = 15; // 15 seconds
+const TOTAL_TIME = 240;
+const ANSWER_TIME = 20;
 
 export default function GameScreen() {
   const [gameStarted, setGameStarted] = useState(false);
@@ -21,97 +20,77 @@ export default function GameScreen() {
   const [input, setInput] = useState("");
   const [status, setStatus] = useState("");
   const [feedbackType, setFeedbackType] = useState<"correct" | "wrong" | "">("");
-  const [attemptsLeft, setAttemptsLeft] = useState(MAX_ATTEMPTS);
+  const [answerTimeLeft, setAnswerTimeLeft] = useState(ANSWER_TIME);
   const [attemptsList, setAttemptsList] = useState<string[]>([]);
-  const pausedSecondsRef = useRef(0);
   const [showCorrectAnswer, setShowCorrectAnswer] = useState(false);
   const [gameQuestions, setGameQuestions] = useState<Question[]>(() => generateQuestions());
-  // Yarışma sistemi
   const [activeGameCode, setActiveGameCode] = useState<string>("");
   const [challengeInput, setChallengeInput] = useState("");
   const [codeError, setCodeError] = useState("");
   const [pendingCode, setPendingCode] = useState<string>(() => generateGameCode());
   const [codeCopied, setCodeCopied] = useState(false);
 
+  const answerCountRef = useRef(0);
+  const showCorrectAnswerRef = useRef(false);
+
   const currentQuestion: Question = gameQuestions[currentQuestionIndex];
 
-  // Initialize revealed and currentScore when question changes
+  useEffect(() => {
+    showCorrectAnswerRef.current = showCorrectAnswer;
+  }, [showCorrectAnswer]);
+
   useEffect(() => {
     if (!gameStarted) return;
-    setRevealed(currentQuestion.answer.split('').map((c) => c === ' '));
+    setRevealed(currentQuestion.answer.split("").map((c) => c === " "));
     setCurrentScore(currentQuestion.baseScore);
     setInput("");
     setStatus("");
     setFeedbackType("");
-    setAttemptsLeft(MAX_ATTEMPTS);
     setAttemptsList([]);
-    pausedSecondsRef.current = 0;
     setShowCorrectAnswer(false);
+    setIsPaused(false);
+    setAnswerTimeLeft(ANSWER_TIME);
+    answerCountRef.current = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentQuestionIndex, gameStarted]);
 
-  // Timer effect
   useEffect(() => {
     if (!gameStarted || isPaused || gameOver || timeLeft <= 0 || showCorrectAnswer) return;
-
     const timer = setInterval(() => {
       setTimeLeft((prev) => {
-        if (prev <= 1) {
-          setGameOver(true);
-          return 0;
-        }
+        if (prev <= 1) { setGameOver(true); return 0; }
         return prev - 1;
       });
     }, 1000);
-
     return () => clearInterval(timer);
   }, [gameStarted, isPaused, gameOver, timeLeft, showCorrectAnswer]);
 
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
-  };
-
-  // Pause timeout effect - if paused for 15 seconds, lose an attempt
   useEffect(() => {
-    if (!isPaused || !gameStarted || showCorrectAnswer) {
-      pausedSecondsRef.current = 0;
+    if (!isPaused || !gameStarted || showCorrectAnswer || gameOver) {
+      answerCountRef.current = 0;
       return;
     }
-
     const timer = setInterval(() => {
-      pausedSecondsRef.current += 1;
-      const newSeconds = pausedSecondsRef.current;
-
-      if (newSeconds >= PAUSE_TIMEOUT) {
-        // Lose an attempt
-        if (attemptsLeft > 1) {
-          setAttemptsLeft((prev) => prev - 1);
-          setStatus("⏱ 15 saniye geçti! 1 hak kaybettiniz.");
-          setFeedbackType("wrong");
-          pausedSecondsRef.current = 0;
-        } else if (attemptsLeft === 1) {
-          // Last attempt, show correct answer
-          setAttemptsLeft(0);
-          setShowCorrectAnswer(true);
-          setStatus(`Haklarınız bitti! Doğru cevap: ${currentQuestion.answer}`);
-          setFeedbackType("wrong");
-          setTotalScore((prev) => prev - currentScore);
-          setTimeout(() => {
-            if (currentQuestionIndex < gameQuestions.length - 1) {
-              setCurrentQuestionIndex((prev) => prev + 1);
-            } else {
-              setGameOver(true);
-            }
-          }, 3000);
-          pausedSecondsRef.current = 0;
-        }
+      answerCountRef.current += 1;
+      const elapsed = answerCountRef.current;
+      setAnswerTimeLeft(Math.max(0, ANSWER_TIME - elapsed));
+      if (elapsed >= ANSWER_TIME && !showCorrectAnswerRef.current) {
+        setTotalScore((prev) => prev - currentScore);
+        setShowCorrectAnswer(true);
+        setFeedbackType("wrong");
+        setStatus(`Süre bitti! Doğru cevap: ${currentQuestion.answer}`);
+        answerCountRef.current = 0;
       }
     }, 1000);
-
     return () => clearInterval(timer);
-  }, [isPaused, attemptsLeft, gameStarted, showCorrectAnswer, currentQuestion, currentQuestionIndex, currentScore]);
+  }, [isPaused, gameStarted, showCorrectAnswer, gameOver, currentScore, currentQuestion, gameQuestions]);
+
+  const enterAnswerMode = () => {
+    if (isPaused || showCorrectAnswer || gameOver || !gameStarted) return;
+    setIsPaused(true);
+    setAnswerTimeLeft(ANSWER_TIME);
+    answerCountRef.current = 0;
+  };
 
   const handleStartGame = (code: string) => {
     const newQuestions = generateQuestions(code);
@@ -123,33 +102,30 @@ export default function GameScreen() {
     setTimeLeft(TOTAL_TIME);
     setTotalScore(0);
     setCurrentQuestionIndex(0);
-    // Explicitly reset per-question state in case currentQuestionIndex doesn't change
-    setRevealed(newQuestions[0].answer.split('').map((c) => c === ' '));
+    setRevealed(newQuestions[0].answer.split("").map((c) => c === " "));
     setCurrentScore(newQuestions[0].baseScore);
-    setAttemptsLeft(MAX_ATTEMPTS);
     setAttemptsList([]);
     setInput("");
     setStatus("");
     setFeedbackType("");
     setShowCorrectAnswer(false);
     setIsPaused(false);
-    pausedSecondsRef.current = 0;
+    setAnswerTimeLeft(ANSWER_TIME);
+    answerCountRef.current = 0;
+    setCodeCopied(false);
   };
 
   const handleJoker = () => {
     const unrevealedIndices = revealed
       .map((rev, idx) => (!rev ? idx : -1))
       .filter((idx) => idx !== -1);
-
     if (unrevealedIndices.length === 0) return;
-
     const randomIndex = unrevealedIndices[Math.floor(Math.random() * unrevealedIndices.length)];
     const newRevealed = [...revealed];
     newRevealed[randomIndex] = true;
     setRevealed(newRevealed);
     setCurrentScore((prev) => prev - 100);
     setTotalScore((prev) => prev - 100);
-
     if (newRevealed.every((r) => r)) {
       setIsPaused(true);
       setShowCorrectAnswer(true);
@@ -160,68 +136,32 @@ export default function GameScreen() {
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!input.trim()) {
-      setStatus("Lütfen bir yanıt girin.");
-      return;
-    }
-
+    if (!input.trim() || showCorrectAnswer) return;
     const answer = normalizeAnswer(input.trim());
     setAttemptsList((prev) => [...prev, answer]);
-
+    setInput("");
     const isCorrect = answer === normalizeAnswer(currentQuestion.answer);
-
     if (isCorrect) {
       setTotalScore((prev) => prev + currentScore);
       setFeedbackType("correct");
-      setStatus("✓ Doğru! Harika!");
+      setStatus("Doğru! Harika!");
       setShowCorrectAnswer(true);
-      setIsPaused(true);
-      pausedSecondsRef.current = 0;
     } else {
-      if (attemptsLeft > 1) {
-        setAttemptsLeft((prev) => prev - 1);
-        setFeedbackType("wrong");
-        setStatus(`✗ Yanlış! ${attemptsLeft - 1} hak kaldı.`);
-        setInput("");
-        pausedSecondsRef.current = 0;
-      } else {
-        // Last attempt failed
-        setAttemptsLeft(0);
-        setShowCorrectAnswer(true);
-        setIsPaused(true);
-        setFeedbackType("wrong");
-        setStatus(`Haklarınız bitti! Doğru cevap: ${currentQuestion.answer}`);
-        setTotalScore((prev) => prev - currentScore);
-      }
+      setFeedbackType("wrong");
+      setStatus("Yanlış, tekrar dene.");
     }
   };
 
   const togglePause = () => {
-    if (isPaused && showCorrectAnswer) {
-      // When resuming after showing correct answer, move to next question
-      if (currentQuestionIndex < gameQuestions.length - 1) {
-        const nextIndex = currentQuestionIndex + 1;
-        const nextQuestion = gameQuestions[nextIndex];
-        setCurrentQuestionIndex(nextIndex);
-        setRevealed(nextQuestion.answer.split('').map((c) => c === ' '));
-        setCurrentScore(nextQuestion.baseScore);
-        setAttemptsLeft(MAX_ATTEMPTS);
-        setAttemptsList([]);
-        setInput("");
-        setStatus("");
-        setFeedbackType("");
-        setShowCorrectAnswer(false);
-        pausedSecondsRef.current = 0;
-      } else {
-        setGameOver(true);
-      }
-      setIsPaused(false);
-    } else {
-      setIsPaused((prev) => !prev);
-      if (isPaused) {
-        pausedSecondsRef.current = 0;
-      }
+    if (gameOver) return;
+    if (showCorrectAnswer) {
+      setCurrentQuestionIndex((prev) => {
+        if (prev >= gameQuestions.length - 1) { setGameOver(true); return prev; }
+        return prev + 1;
+      });
+      return;
     }
+    if (!isPaused) enterAnswerMode();
   };
 
   const handleGoToStart = () => {
@@ -237,10 +177,12 @@ export default function GameScreen() {
     setFeedbackType("");
     setShowCorrectAnswer(false);
     setIsPaused(false);
+    setAnswerTimeLeft(ANSWER_TIME);
+    answerCountRef.current = 0;
+    setAttemptsList([]);
     setActiveGameCode("");
     setChallengeInput("");
     setCodeError("");
-    pausedSecondsRef.current = 0;
   };
 
   const handleCopyCode = async () => {
@@ -249,155 +191,185 @@ export default function GameScreen() {
       setCodeCopied(true);
       setTimeout(() => setCodeCopied(false), 2000);
     } catch {
-      // clipboard API mevcut değil (güvensiz bağlam vs.)
+      // clipboard API unavailable
     }
   };
 
   const hasUnrevealed = revealed.some((rev) => !rev);
-  const canUseJoker = !isPaused && !gameOver && !showCorrectAnswer;
+  const canUseJoker = !isPaused && !gameOver && !showCorrectAnswer && hasUnrevealed;
 
+  // ── START SCREEN ────────────────────────────────────────────────────────────
   if (!gameStarted) {
     return (
-      <section id="game" className="mx-auto max-w-4xl px-6 py-16 md:px-8">
-        <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-indigo-50 to-cyan-50 p-8 shadow-sm">
-          <h2 className="text-3xl font-bold text-slate-900 text-center">Kelime Oyunu</h2>
-          <p className="mt-4 text-slate-600 text-center">
-            14 sorudan oluşan bir oyun. Her soruya 3 hak vardır. Doğru tahmin ettiğinde puan kazanın, yanlış yaptığında puan kaybedersiniz.
-          </p>
-          <p className="mt-2 text-sm text-slate-500 text-center">
-            Toplam süre: 4 dakika. Joker ile harf açabilirsiniz. Süreyi durdurduğunuzda 15 saniye içinde cevap girmezseniz bir hak kaybedersiniz.
-          </p>
+      <section className="flex min-h-[calc(100vh-120px)] items-center justify-center px-4 py-8">
+        <div className="w-full max-w-md">
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-md">
 
-          {/* Oyun kodu - başlamadan önce göster */}
-          <div className="mt-6 rounded-xl bg-white border border-indigo-200 p-4 text-center">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">
-              Oyun Kodun
-            </p>
-            <div className="flex items-center justify-center gap-3">
-              <span
-                aria-label="Oyun kodu"
-                className="font-mono text-3xl font-bold tracking-widest text-indigo-600"
-              >
-                {pendingCode}
-              </span>
-              <button
-                onClick={handleCopyCode}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
-              >
-                {codeCopied ? "Kopyalandı ✓" : "Kopyala"}
-              </button>
-              <button
-                onClick={() => { setPendingCode(generateGameCode()); setCodeCopied(false); }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
-              >
-                Yeni Kod
-              </button>
-            </div>
-            <p className="mt-2 text-xs text-slate-500">
-              Bu kodu arkadaşınla paylaş, aynı anda yarışın!
-            </p>
-          </div>
-
-          <button
-            onClick={() => handleStartGame(pendingCode)}
-            className="mt-4 w-full rounded-lg bg-indigo-600 px-8 py-3 text-lg font-semibold text-white shadow-lg transition hover:bg-indigo-700"
-          >
-            Yeni Oyun Başlat
-          </button>
-
-          {/* Arkadaşın kodu var mı? */}
-          <div className="mt-6 border-t border-slate-200 pt-6">
-            <p className="text-sm font-semibold text-slate-700 text-center mb-3">
-              Arkadaşının kodu var mı?
-            </p>
-            <div className="flex gap-2">
-              <input
-                value={challengeInput}
-                onChange={(e) => {
-                  setChallengeInput(e.target.value.toUpperCase().trim());
-                  setCodeError("");
-                }}
-                placeholder="Oyun kodu girin (ör. A7X2K)"
-                maxLength={5}
-                className={`flex-1 rounded-lg border px-4 py-2 text-slate-800 font-mono tracking-widest uppercase focus:outline-none focus:ring-2 focus:ring-indigo-100 ${
-                  codeError
-                    ? "border-red-400 focus:border-red-400"
-                    : "border-slate-300 focus:border-indigo-500"
-                }`}
-              />
-              <button
-                onClick={() => {
-                  if (!hasValidChars(challengeInput)) {
-                    setCodeError("Geçersiz karakter içeriyor. (0, O, 1, I, L kullanılamaz)");
-                    return;
-                  }
-                  if (!isValidGameCode(challengeInput)) {
-                    setCodeError("Oyun kodu bulunamadı. Arkadaşından doğru kodu al.");
-                    return;
-                  }
-                  handleStartGame(challengeInput);
-                }}
-                disabled={challengeInput.length !== 5}
-                className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-40"
-              >
-                Oyna
-              </button>
-            </div>
-            {codeError && (
-              <p role="alert" className="mt-2 text-sm text-red-600">
-                {codeError}
+            {/* Title */}
+            <div className="text-center">
+              <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
+                Kelime Oyunu
+              </h1>
+              <p className="mt-1 text-sm text-slate-500">
+                İpucundan kelimeyi tahmin et, puan topla
               </p>
-            )}
+            </div>
+
+            {/* Rule chips */}
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                14 soru
+              </span>
+              <span className="rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-700">
+                4 dakika
+              </span>
+              <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
+                Joker → harf aç (−100p)
+              </span>
+              <span className="rounded-full bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700">
+                Duraklat → 20s cevap süresi
+              </span>
+            </div>
+
+            {/* Game code */}
+            <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-center">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2">
+                Oyun Kodun
+              </p>
+              <div className="flex items-center justify-center gap-3">
+                <span className="font-mono text-3xl font-bold tracking-widest text-indigo-600">
+                  {pendingCode}
+                </span>
+                <div className="flex gap-1">
+                  <button
+                    onClick={handleCopyCode}
+                    className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+                  >
+                    {codeCopied ? "Kopyalandı ✓" : "Kopyala"}
+                  </button>
+                  <button
+                    onClick={() => { setPendingCode(generateGameCode()); setCodeCopied(false); }}
+                    className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+                  >
+                    Yenile
+                  </button>
+                </div>
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                Aynı kodu kullanarak arkadaşlarınla yarış
+              </p>
+            </div>
+
+            {/* Start button */}
+            <button
+              onClick={() => handleStartGame(pendingCode)}
+              className="mt-4 w-full rounded-xl bg-indigo-600 py-3 text-base font-bold text-white shadow-md transition hover:bg-indigo-700 active:scale-95"
+            >
+              Oyunu Başlat
+            </button>
+
+            {/* Challenge input */}
+            <div className="mt-5 border-t border-slate-100 pt-5">
+              <p className="mb-2 text-center text-xs font-semibold text-slate-500">
+                Arkadaşının kodu var mı?
+              </p>
+              <div className="flex gap-2">
+                <input
+                  value={challengeInput}
+                  onChange={(e) => {
+                    setChallengeInput(e.target.value.toUpperCase().trim());
+                    setCodeError("");
+                  }}
+                  placeholder="A7X2K"
+                  maxLength={5}
+                  className={`flex-1 rounded-xl border px-4 py-2 text-center font-mono text-lg font-bold uppercase tracking-widest text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-200 ${
+                    codeError ? "border-red-400" : "border-slate-300 focus:border-indigo-400"
+                  }`}
+                />
+                <button
+                  onClick={() => {
+                    if (!hasValidChars(challengeInput)) {
+                      setCodeError("0, O, 1, I, L karakterleri kullanılamaz.");
+                      return;
+                    }
+                    if (!isValidGameCode(challengeInput)) {
+                      setCodeError("Geçersiz kod. Arkadaşından doğru kodu al.");
+                      return;
+                    }
+                    handleStartGame(challengeInput);
+                  }}
+                  disabled={challengeInput.length !== 5}
+                  className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40"
+                >
+                  Oyna
+                </button>
+              </div>
+              {codeError && (
+                <p role="alert" className="mt-2 text-center text-xs text-red-600">
+                  {codeError}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </section>
     );
   }
 
+  // ── GAME SCREEN ─────────────────────────────────────────────────────────────
   return (
-    <section id="game" className="mx-auto max-w-4xl px-6 py-16 md:px-8">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-2xl font-bold text-slate-900">Kelime Oyunu</h2>
-        <p className="mt-2 text-sm text-slate-600">
-          Soru {currentQuestionIndex + 1} / {gameQuestions.length}: {currentQuestion.clue}
-        </p>
+    <section className="mx-auto max-w-2xl px-4 py-6 md:px-6">
+      {/* Stats bar */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-slate-400">
+          Soru {currentQuestionIndex + 1}/{gameQuestions.length}
+        </span>
         {activeGameCode && (
-          <p className="mt-1 text-xs text-slate-400">
-            Oyun kodu: <span className="font-mono font-semibold tracking-widest text-slate-600">{activeGameCode}</span>
-          </p>
+          <span className="font-mono text-xs text-slate-300">{activeGameCode}</span>
         )}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <StatBadge
+            label="Süre"
+            value={formatTime(timeLeft)}
+            variant={timeLeft <= 30 ? "danger" : "default"}
+          />
+          <StatBadge
+            label="Puan"
+            value={String(totalScore)}
+            variant={totalScore < 0 ? "danger" : "success"}
+          />
+          <StatBadge
+            label="Soru"
+            value={String(currentScore)}
+            variant="yellow"
+          />
+          {isPaused && !showCorrectAnswer && (
+            <StatBadge
+              label="Cevap"
+              value={`${answerTimeLeft}s`}
+              variant={answerTimeLeft <= 5 ? "danger" : "orange"}
+            />
+          )}
+        </div>
+      </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-4">
-          <span
-            className={`rounded-lg px-4 py-2 text-sm font-semibold ${
-              timeLeft <= 30 ? "bg-red-100 text-red-700" : "bg-indigo-100 text-indigo-700"
-            }`}
-          >
-            Süre: {formatTime(timeLeft)}
-          </span>
-          <span
-            className={`rounded-lg px-4 py-2 text-sm font-semibold ${
-              totalScore < 0 ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"
-            }`}
-          >
-            Toplam Puan: {totalScore}
-          </span>
-          <span className="rounded-lg bg-yellow-100 px-4 py-2 text-sm font-semibold text-yellow-700">
-            Soru Puanı: {currentScore}
-          </span>
-          <span className="rounded-lg bg-purple-100 px-4 py-2 text-sm font-semibold text-purple-700">
-            Hak Kaldı: {attemptsLeft}
-          </span>
+      {/* Main card */}
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {/* Clue */}
+        <div className="border-b border-slate-100 px-6 py-5">
+          <p className="text-base leading-relaxed text-slate-700">
+            {currentQuestion.clue}
+          </p>
         </div>
 
-        <div className="mt-6 text-slate-900">
-          <p className="mb-2 font-semibold">Kelime:</p>
+        {/* Hex letter grid */}
+        <div className="px-6 py-6">
           <div className="flex flex-wrap gap-3">
-            {currentQuestion.answer.split('').map((char, index) => {
-              if (char === ' ') {
+            {currentQuestion.answer.split("").map((char, index) => {
+              if (char === " ") {
                 return (
                   <div key={index} className="flex items-center self-center" aria-label="boşluk">
-                    <div className="h-1 w-6 rounded bg-slate-400" />
+                    <div className="h-1 w-5 rounded bg-slate-300" />
                   </div>
                 );
               }
@@ -406,13 +378,11 @@ export default function GameScreen() {
                   key={index}
                   style={{
                     clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
-                    width: "52px",
-                    height: "58px",
+                    width: "50px",
+                    height: "56px",
                   }}
-                  className={`flex items-center justify-center text-lg font-bold transition-colors duration-300 ${
-                    revealed[index]
-                      ? "bg-indigo-600 text-white"
-                      : "bg-slate-200 text-slate-400"
+                  className={`flex items-center justify-center text-base font-bold transition-colors duration-300 ${
+                    revealed[index] ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-300"
                   }`}
                 >
                   {revealed[index] ? char.toLocaleUpperCase("tr-TR") : ""}
@@ -422,98 +392,145 @@ export default function GameScreen() {
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap gap-4">
+        {/* Input */}
+        <div className="border-t border-slate-100 px-6 py-4">
+          <form onSubmit={handleSubmit} className="flex gap-2">
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Kelimeyi yaz..."
+              disabled={gameOver || showCorrectAnswer}
+              className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-800 transition focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:opacity-40"
+            />
+            <button
+              type="submit"
+              disabled={gameOver || showCorrectAnswer}
+              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-40"
+            >
+              Gönder
+            </button>
+          </form>
+
+          {/* Wrong attempts */}
+          {attemptsList.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {attemptsList.map((attempt, idx) => (
+                <span
+                  key={idx}
+                  className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-600"
+                >
+                  {attempt}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Status message */}
+          {status && (
+            <div
+              className={`mt-3 rounded-xl px-4 py-2.5 text-sm font-semibold ${
+                feedbackType === "correct"
+                  ? "bg-green-50 text-green-700"
+                  : feedbackType === "wrong"
+                    ? "bg-red-50 text-red-700"
+                    : "bg-slate-50 text-slate-600"
+              }`}
+            >
+              {status}
+            </div>
+          )}
+        </div>
+
+        {/* Action buttons */}
+        <div className="flex gap-2 border-t border-slate-100 px-6 py-4">
           <button
             onClick={handleJoker}
-            disabled={!canUseJoker || !hasUnrevealed}
-            className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:opacity-50"
+            disabled={!canUseJoker}
+            className="flex-1 rounded-xl border border-orange-200 bg-orange-50 py-2.5 text-sm font-semibold text-orange-700 transition hover:bg-orange-100 disabled:opacity-40"
           >
-            Joker (Harf Aç)
+            Joker (−100p)
           </button>
           <button
             onClick={togglePause}
             disabled={gameOver || (isPaused && !showCorrectAnswer)}
-            className="rounded-lg bg-gray-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:opacity-50"
+            className={`flex-1 rounded-xl py-2.5 text-sm font-semibold text-white transition disabled:opacity-40 ${
+              showCorrectAnswer
+                ? "bg-indigo-600 hover:bg-indigo-700"
+                : isPaused
+                  ? "bg-slate-400"
+                  : "bg-slate-600 hover:bg-slate-700"
+            }`}
           >
-            {isPaused ? "Devam Et" : "Duraklat"}
+            {showCorrectAnswer ? "Devam Et" : isPaused ? "Bekleniyor..." : "Duraklat"}
           </button>
         </div>
-
-        <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4 md:flex-row md:items-end">
-          <label className="w-full md:w-auto md:flex-1">
-            <span className="mb-2 block text-sm font-semibold text-slate-700">Cevabınız</span>
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Kelimeyi yazın"
-              disabled={gameOver || showCorrectAnswer}
-              className="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:opacity-50"
-            />
-          </label>
-
-          <button
-            type="submit"
-            disabled={gameOver || showCorrectAnswer}
-            className="rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50 md:w-36"
-          >
-            Gönder
-          </button>
-        </form>
-
-        {attemptsList.length > 0 && (
-          <div className="mt-4 rounded-lg bg-slate-50 p-4">
-            <p className="mb-2 text-sm font-semibold text-slate-700">Girilen Cevaplar:</p>
-            <ul className="space-y-1">
-              {attemptsList.map((attempt, idx) => (
-                <li key={idx} className="text-sm text-slate-600">
-                  {idx + 1}. {attempt}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {status && (
-          <div className={`mt-4 rounded-lg p-4 text-center text-sm font-semibold ${
-            feedbackType === "correct"
-              ? "bg-green-100 text-green-700"
-              : feedbackType === "wrong"
-                ? "bg-red-100 text-red-700"
-                : "text-slate-600"
-          }`}>
-            {status}
-          </div>
-        )}
-
-        {gameOver && (
-          <div className="mt-6 rounded-lg bg-slate-100 p-6 text-center">
-            <p className="text-2xl font-bold text-slate-900">Oyun Bitti!</p>
-            <p className="mt-2 text-lg text-slate-700">
-              Final Skor: <span className={totalScore < 0 ? "text-red-600" : "text-green-600"}>{totalScore}</span>
-            </p>
-            {activeGameCode && (
-              <div className="mt-4 rounded-lg bg-white border border-slate-200 px-4 py-3 inline-block">
-                <p className="text-xs text-slate-500 mb-1">Arkadaşına bu kodu ver, aynı oyunu oynasın:</p>
-                <p className="font-mono text-2xl font-bold tracking-widest text-indigo-600">{activeGameCode}</p>
-              </div>
-            )}
-            <div className="mt-4 flex flex-wrap justify-center gap-3">
-              <button
-                onClick={handleGoToStart}
-                className="rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
-              >
-                Yeni Oyun
-              </button>
-              <button
-                onClick={() => handleStartGame(activeGameCode)}
-                className="rounded-lg bg-emerald-600 px-6 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
-              >
-                Aynı Oyunu Tekrar Oyna
-              </button>
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* Game over */}
+      {gameOver && (
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <p className="text-2xl font-extrabold text-slate-900">Oyun Bitti!</p>
+          <p className="mt-1 text-sm text-slate-500">Final skoru</p>
+          <p
+            className={`mt-2 text-5xl font-extrabold ${
+              totalScore < 0 ? "text-red-600" : "text-emerald-600"
+            }`}
+          >
+            {totalScore}
+          </p>
+          {activeGameCode && (
+            <div className="mt-5 inline-block rounded-xl border border-slate-200 bg-slate-50 px-5 py-3">
+              <p className="text-[11px] uppercase tracking-widest text-slate-400">Oyun kodu</p>
+              <p className="mt-1 font-mono text-2xl font-bold tracking-widest text-indigo-600">
+                {activeGameCode}
+              </p>
+            </div>
+          )}
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <button
+              onClick={() => handleStartGame(activeGameCode)}
+              className="rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700"
+            >
+              Tekrar Oyna
+            </button>
+            <button
+              onClick={handleGoToStart}
+              className="rounded-xl border border-slate-300 bg-white px-6 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+            >
+              Yeni Oyun
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
+}
+
+function StatBadge({
+  label,
+  value,
+  variant,
+}: {
+  label: string;
+  value: string;
+  variant: "default" | "danger" | "success" | "yellow" | "orange";
+}) {
+  const colors = {
+    default: "bg-indigo-50 text-indigo-700",
+    danger: "bg-red-100 text-red-700",
+    success: "bg-emerald-50 text-emerald-700",
+    yellow: "bg-yellow-50 text-yellow-700",
+    orange: "bg-orange-50 text-orange-700",
+  };
+  return (
+    <span className={`rounded-lg px-3 py-1.5 text-xs font-bold ${colors[variant]}`}>
+      {label}: {value}
+    </span>
+  );
+}
+
+function formatTime(seconds: number) {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
 }

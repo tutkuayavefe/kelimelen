@@ -1,23 +1,16 @@
 import Navbar from "@/src/components/Navbar";
-import Hero from "@/src/components/Hero";
-import HowItWorks from "@/src/components/HowItWorks";
 import GameScreen from "@/src/components/GameScreen";
-import Footer from "@/src/components/Footer";
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <Navbar />
-
-      <main>
-        <Hero />
-
-        <HowItWorks />
-
+      <main className="flex-1">
         <GameScreen />
       </main>
-
-      <Footer />
+      <footer className="border-t border-slate-200 py-4 text-center text-xs text-slate-400">
+        © {new Date().getFullYear()} Kelime Oyunu
+      </footer>
     </div>
   );
 }
