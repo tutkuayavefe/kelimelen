@@ -690,7 +690,7 @@ describe("Bileşik kelime (boşluklu cevap) gösterimi", () => {
 
   it("bileşik kelime için mektup kutuları (boşluk hariç 7 kutu) render edilir", async () => {
     await startGame();
-    const allDivs = document.querySelectorAll('[style*="width: 50px"]');
+    const allDivs = document.querySelectorAll('[style*="width: 44px"]');
     expect(allDivs).toHaveLength(7);
   });
 

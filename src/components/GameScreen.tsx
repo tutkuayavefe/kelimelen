@@ -201,9 +201,9 @@ export default function GameScreen() {
   // ── START SCREEN ────────────────────────────────────────────────────────────
   if (!gameStarted) {
     return (
-      <section className="flex min-h-[calc(100vh-120px)] items-center justify-center px-4 py-8">
+      <section className="flex min-h-[calc(100vh-120px)] items-center justify-center px-4 py-6">
         <div className="w-full max-w-md">
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-md">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-md sm:p-8">
 
             {/* Title */}
             <div className="text-center">
@@ -266,7 +266,7 @@ export default function GameScreen() {
             {/* Start button */}
             <button
               onClick={() => handleStartGame(pendingCode)}
-              className="mt-4 w-full rounded-xl bg-indigo-600 py-3 text-base font-bold text-white shadow-md transition hover:bg-indigo-700 active:scale-95"
+              className="mt-4 w-full rounded-xl bg-indigo-600 py-3.5 text-base font-bold text-white shadow-md transition hover:bg-indigo-700 active:scale-95"
             >
               Oyunu Başlat
             </button>
@@ -302,7 +302,7 @@ export default function GameScreen() {
                     handleStartGame(challengeInput);
                   }}
                   disabled={challengeInput.length !== 5}
-                  className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40"
+                  className="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40"
                 >
                   Oyna
                 </button>
@@ -321,16 +321,18 @@ export default function GameScreen() {
 
   // ── GAME SCREEN ─────────────────────────────────────────────────────────────
   return (
-    <section className="mx-auto max-w-2xl px-4 py-6 md:px-6">
+    <section className="mx-auto max-w-2xl px-3 py-4 sm:px-4 sm:py-6">
       {/* Stats bar */}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-slate-400">
-          Soru {currentQuestionIndex + 1}/{gameQuestions.length}
-        </span>
-        {activeGameCode && (
-          <span className="font-mono text-xs text-slate-300">{activeGameCode}</span>
-        )}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+      <div className="mb-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-slate-400">
+            Soru {currentQuestionIndex + 1}/{gameQuestions.length}
+          </span>
+          {activeGameCode && (
+            <span className="font-mono text-xs text-slate-300">{activeGameCode}</span>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
           <StatBadge
             label="Süre"
             value={formatTime(timeLeft)}
@@ -359,20 +361,20 @@ export default function GameScreen() {
       {/* Main card */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         {/* Clue */}
-        <div className="border-b border-slate-100 px-6 py-5">
-          <p className="text-base leading-relaxed text-slate-700">
+        <div className="border-b border-slate-100 px-4 py-4 sm:px-6 sm:py-5">
+          <p className="text-sm leading-relaxed text-slate-700 sm:text-base">
             {currentQuestion.clue}
           </p>
         </div>
 
         {/* Hex letter grid */}
-        <div className="px-6 py-6">
-          <div className="flex flex-wrap gap-3">
+        <div className="px-4 py-4 sm:px-6 sm:py-5">
+          <div className="flex flex-wrap gap-2">
             {currentQuestion.answer.split("").map((char, index) => {
               if (char === " ") {
                 return (
                   <div key={index} className="flex items-center self-center" aria-label="boşluk">
-                    <div className="h-1 w-5 rounded bg-slate-300" />
+                    <div className="h-1 w-4 rounded bg-slate-300" />
                   </div>
                 );
               }
@@ -381,10 +383,10 @@ export default function GameScreen() {
                   key={index}
                   style={{
                     clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
-                    width: "50px",
-                    height: "56px",
+                    width: "44px",
+                    height: "50px",
                   }}
-                  className={`flex items-center justify-center text-base font-bold transition-colors duration-300 ${
+                  className={`flex items-center justify-center text-sm font-bold transition-colors duration-300 sm:text-base ${
                     revealed[index] ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-300"
                   }`}
                 >
@@ -396,19 +398,19 @@ export default function GameScreen() {
         </div>
 
         {/* Input */}
-        <div className="border-t border-slate-100 px-6 py-4">
+        <div className="border-t border-slate-100 px-4 py-4 sm:px-6">
           <form onSubmit={handleSubmit} className="flex gap-2">
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Kelimeyi yaz..."
               disabled={gameOver || showCorrectAnswer}
-              className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-800 transition focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:opacity-40"
+              className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800 transition focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:opacity-40"
             />
             <button
               type="submit"
               disabled={gameOver || showCorrectAnswer}
-              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-40"
+              className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-40"
             >
               Gönder
             </button>
@@ -445,18 +447,18 @@ export default function GameScreen() {
         </div>
 
         {/* Action buttons */}
-        <div className="flex gap-2 border-t border-slate-100 px-6 py-4">
+        <div className="flex gap-2 border-t border-slate-100 px-4 py-4 sm:px-6">
           <button
             onClick={handleJoker}
             disabled={!canUseJoker}
-            className="flex-1 rounded-xl border border-orange-200 bg-orange-50 py-2.5 text-sm font-semibold text-orange-700 transition hover:bg-orange-100 disabled:opacity-40"
+            className="flex-1 rounded-xl border border-orange-200 bg-orange-50 py-3 text-sm font-semibold text-orange-700 transition hover:bg-orange-100 disabled:opacity-40"
           >
             Joker (−100p)
           </button>
           <button
             onClick={togglePause}
             disabled={gameOver || (isPaused && !showCorrectAnswer)}
-            className={`flex-1 rounded-xl py-2.5 text-sm font-semibold text-white transition disabled:opacity-40 ${
+            className={`flex-1 rounded-xl py-3 text-sm font-semibold text-white transition disabled:opacity-40 ${
               showCorrectAnswer
                 ? "bg-indigo-600 hover:bg-indigo-700"
                 : isPaused
@@ -471,34 +473,34 @@ export default function GameScreen() {
 
       {/* Game over */}
       {gameOver && (
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm sm:mt-6 sm:p-8">
           <p className="text-2xl font-extrabold text-slate-900">Oyun Bitti!</p>
           <p className="mt-1 text-sm text-slate-500">Final skoru</p>
           <p
-            className={`mt-2 text-5xl font-extrabold ${
+            className={`mt-2 text-4xl font-extrabold sm:text-5xl ${
               totalScore < 0 ? "text-red-600" : "text-emerald-600"
             }`}
           >
             {totalScore}
           </p>
           {activeGameCode && (
-            <div className="mt-5 inline-block rounded-xl border border-slate-200 bg-slate-50 px-5 py-3">
+            <div className="mt-4 inline-block rounded-xl border border-slate-200 bg-slate-50 px-5 py-3">
               <p className="text-[11px] uppercase tracking-widest text-slate-400">Oyun kodu</p>
-              <p className="mt-1 font-mono text-2xl font-bold tracking-widest text-indigo-600">
+              <p className="mt-1 font-mono text-xl font-bold tracking-widest text-indigo-600 sm:text-2xl">
                 {activeGameCode}
               </p>
             </div>
           )}
-          <div className="mt-5 flex flex-wrap justify-center gap-3">
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-center sm:gap-3">
             <button
               onClick={() => handleStartGame(activeGameCode)}
-              className="rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700"
+              className="w-full rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 sm:w-auto"
             >
               Tekrar Oyna
             </button>
             <button
               onClick={handleGoToStart}
-              className="rounded-xl border border-slate-300 bg-white px-6 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+              className="w-full rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50 sm:w-auto"
             >
               Yeni Oyun
             </button>
