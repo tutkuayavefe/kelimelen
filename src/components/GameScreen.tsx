@@ -32,6 +32,7 @@ export default function GameScreen() {
 
   const answerCountRef = useRef(0);
   const showCorrectAnswerRef = useRef(false);
+  const mainTimerExpiredRef = useRef(false);
 
   const currentQuestion: Question = gameQuestions[currentQuestionIndex];
 
@@ -58,12 +59,21 @@ export default function GameScreen() {
     if (!gameStarted || isPaused || gameOver || timeLeft <= 0 || showCorrectAnswer) return;
     const timer = setInterval(() => {
       setTimeLeft((prev) => {
-        if (prev <= 1) { setGameOver(true); return 0; }
+        if (prev <= 1) { return 0; }
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(timer);
   }, [gameStarted, isPaused, gameOver, timeLeft, showCorrectAnswer]);
+
+  // Bug 3: When main timer expires, enter 20s answer window instead of ending game immediately
+  useEffect(() => {
+    if (timeLeft !== 0 || !gameStarted || gameOver || isPaused || showCorrectAnswer) return;
+    mainTimerExpiredRef.current = true;
+    setIsPaused(true);
+    setAnswerTimeLeft(ANSWER_TIME);
+    answerCountRef.current = 0;
+  }, [timeLeft, gameStarted, gameOver, isPaused, showCorrectAnswer]);
 
   useEffect(() => {
     if (!isPaused || !gameStarted || showCorrectAnswer || gameOver) {
@@ -112,6 +122,7 @@ export default function GameScreen() {
     setIsPaused(false);
     setAnswerTimeLeft(ANSWER_TIME);
     answerCountRef.current = 0;
+    mainTimerExpiredRef.current = false;
     setCodeCopied(false);
   };
 
@@ -125,7 +136,6 @@ export default function GameScreen() {
     newRevealed[randomIndex] = true;
     setRevealed(newRevealed);
     setCurrentScore((prev) => prev - 100);
-    setTotalScore((prev) => prev - 100);
     if (newRevealed.every((r) => r)) {
       setIsPaused(true);
       setShowCorrectAnswer(true);
@@ -155,6 +165,11 @@ export default function GameScreen() {
   const togglePause = () => {
     if (gameOver) return;
     if (showCorrectAnswer) {
+      if (mainTimerExpiredRef.current) {
+        mainTimerExpiredRef.current = false;
+        setGameOver(true);
+        return;
+      }
       setCurrentQuestionIndex((prev) => {
         if (prev >= gameQuestions.length - 1) { setGameOver(true); return prev; }
         return prev + 1;
@@ -179,6 +194,7 @@ export default function GameScreen() {
     setIsPaused(false);
     setAnswerTimeLeft(ANSWER_TIME);
     answerCountRef.current = 0;
+    mainTimerExpiredRef.current = false;
     setAttemptsList([]);
     setActiveGameCode("");
     setChallengeInput("");
@@ -387,10 +403,16 @@ export default function GameScreen() {
                     height: "50px",
                   }}
                   className={`flex items-center justify-center text-sm font-bold transition-colors duration-300 sm:text-base ${
-                    revealed[index] ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-300"
+                    revealed[index]
+                      ? "bg-indigo-600 text-white"
+                      : showCorrectAnswer
+                        ? feedbackType === "correct"
+                          ? "bg-emerald-500 text-white"
+                          : "bg-slate-500 text-white"
+                        : "bg-slate-100 text-slate-300"
                   }`}
                 >
-                  {revealed[index] ? char.toLocaleUpperCase("tr-TR") : ""}
+                  {(revealed[index] || showCorrectAnswer) ? char.toLocaleUpperCase("tr-TR") : ""}
                 </div>
               );
             })}

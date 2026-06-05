@@ -188,10 +188,10 @@ describe("Joker (Harf Aç)", () => {
     expect(screen.getByText("Soru: 300")).toBeInTheDocument();
   });
 
-  it("joker kullanımı toplam puanı da 100 düşürür", async () => {
+  it("joker kullanımı toplam puanı anında değiştirmez (sadece soru puanını düşürür)", async () => {
     const user = await startGame();
     await user.click(screen.getByRole("button", { name: "Joker (−100p)" }));
-    expect(screen.getByText("Puan: -100")).toBeInTheDocument();
+    expect(screen.getByText("Puan: 0")).toBeInTheDocument();
   });
 
   it("jokerden sonra bir harf açılır (hexagonda harf görünür)", async () => {
@@ -205,19 +205,19 @@ describe("Joker (Harf Aç)", () => {
     expect(uppercaseRevealed.length).toBeGreaterThanOrEqual(1);
   });
 
-  it("birden fazla joker puan azaltır", async () => {
+  it("birden fazla joker soru puanını azaltır, toplam puan değişmez", async () => {
     const user = await startGame();
     await user.click(screen.getByRole("button", { name: "Joker (−100p)" }));
     await user.click(screen.getByRole("button", { name: "Joker (−100p)" }));
     expect(screen.getByText("Soru: 200")).toBeInTheDocument();
-    expect(screen.getByText("Puan: -200")).toBeInTheDocument();
+    expect(screen.getByText("Puan: 0")).toBeInTheDocument();
   });
 
-  it("4 harfli kelimede 4 joker soru puanını sıfıra indirir", async () => {
+  it("4 harfli kelimede 4 joker soru puanını sıfıra indirir, toplam puan etkilenmez", async () => {
     const user = await startGame();
     for (let i = 0; i < 4; i++) await user.click(screen.getByRole("button", { name: "Joker (−100p)" }));
     expect(screen.getByText("Soru: 0")).toBeInTheDocument();
-    expect(screen.getByText("Puan: -400")).toBeInTheDocument();
+    expect(screen.getByText("Puan: 0")).toBeInTheDocument();
   });
 
   it("joker tüm harfler açıkken devre dışı kalır", async () => {
@@ -239,9 +239,9 @@ describe("Joker (Harf Aç)", () => {
 
   it("1 joker + doğru cevap → net puan (baseScore - jokerCost) olur (300)", async () => {
     const user = await startGame();
-    await user.click(screen.getByRole("button", { name: "Joker (−100p)" })); // total=-100, currentScore=300
-    await submitAnswer(user, "kedi"); // total += 300 → total = 200
-    expect(screen.getByText("Puan: 200")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Joker (−100p)" })); // currentScore=300, totalScore=0
+    await submitAnswer(user, "kedi"); // total += 300 → total = 300
+    expect(screen.getByText("Puan: 300")).toBeInTheDocument();
   });
 });
 
@@ -321,10 +321,10 @@ describe("20 saniyelik cevap penceresi", () => {
 
   it("1 joker sonrası 20s dolunca ceza currentScore kadar olur (-300)", async () => {
     const user = await startGame();
-    await user.click(screen.getByRole("button", { name: "Joker (−100p)" })); // total=-100, currentScore=300
+    await user.click(screen.getByRole("button", { name: "Joker (−100p)" })); // currentScore=300, totalScore=0
     await user.click(screen.getByRole("button", { name: "Duraklat" }));
-    act(() => { jest.advanceTimersByTime(20_000); }); // total -= 300 → total = -400
-    expect(screen.getByText("Puan: -400")).toBeInTheDocument();
+    act(() => { jest.advanceTimersByTime(20_000); }); // total -= 300 → total = -300
+    expect(screen.getByText("Puan: -300")).toBeInTheDocument();
   });
 });
 
@@ -363,11 +363,18 @@ describe("Soru geçişi", () => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe("Zaman sistemi", () => {
-  it("240 saniye geçince oyun biter", async () => {
+  it("240 saniye dolunca cevap modu başlar (oyun anında bitmez)", async () => {
     await startGame();
-    act(() => {
-      jest.advanceTimersByTime(240_000);
-    });
+    act(() => { jest.advanceTimersByTime(240_000); });
+    expect(screen.queryByText("Oyun Bitti!")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bekleniyor..." })).toBeInTheDocument();
+  });
+
+  it("240+20 saniye ve Devam Et ile oyun biter", async () => {
+    const user = await startGame();
+    act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByText("Oyun Bitti!")).toBeInTheDocument();
   });
 
@@ -402,26 +409,34 @@ describe("Zaman sistemi", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe("Oyun sonu", () => {
   it("oyun bitince final skor gösterilir", async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByText(/Final skoru/)).toBeInTheDocument();
   });
 
   it('"Tekrar Oyna" butonu görünür', async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByRole("button", { name: "Tekrar Oyna" })).toBeInTheDocument();
   });
 
   it('"Yeni Oyun" butonu görünür', async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByRole("button", { name: "Yeni Oyun" })).toBeInTheDocument();
   });
 
   it('"Yeni Oyun" start screen\'e döner', async () => {
     const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     await user.click(screen.getByRole("button", { name: "Yeni Oyun" }));
     expect(screen.getByText("Oyunu Başlat")).toBeInTheDocument();
   });
@@ -431,6 +446,8 @@ describe("Oyun sonu", () => {
     await submitAnswer(user, "kedi"); // +400 puan
     await user.click(screen.getByRole("button", { name: "Devam Et" }));
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     await user.click(screen.getByRole("button", { name: "Yeni Oyun" }));
     await user.click(screen.getByText("Oyunu Başlat"));
     expect(screen.getByText("Puan: 0")).toBeInTheDocument();
@@ -439,6 +456,8 @@ describe("Oyun sonu", () => {
   it('"Yeni Oyun" sonrası başlatınca süre sıfırlanır', async () => {
     const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     await user.click(screen.getByRole("button", { name: "Yeni Oyun" }));
     await user.click(screen.getByText("Oyunu Başlat"));
     expect(screen.getByText("Süre: 4:00")).toBeInTheDocument();
@@ -458,11 +477,12 @@ describe("Oyun sonu", () => {
 
   it("negatif final skor kırmızı class alır", async () => {
     const user = await startGame();
-    // Joker ile skor negatife çek, sonra süre dolar
-    await user.click(screen.getByRole("button", { name: "Joker (−100p)" })); // totalScore = -100
+    // süre dolar → cevap modu → 20s → ceza (−400) → Devam Et → oyun bitti
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByText("Oyun Bitti!")).toBeInTheDocument();
-    const scoreEl = screen.getByText("-100");
+    const scoreEl = screen.getByText("-400");
     expect(scoreEl.className).toMatch(/red/);
   });
 });
@@ -530,8 +550,10 @@ describe("Yarışma / Oyun kodu sistemi", () => {
   });
 
   it("oyun sonu ekranında oyun kodu görüntülenir", async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByText("Oyun kodu")).toBeInTheDocument();
   });
 });
@@ -559,12 +581,12 @@ describe("Joker - tüm harfler açıldığında", () => {
     expect(screen.getByRole("button", { name: "Devam Et" })).toBeInTheDocument();
   });
 
-  it("tüm harfler açılınca toplam puan joker maliyetini yansıtır (-400)", async () => {
+  it("tüm harfler açılınca toplam puan değişmez (joker yalnızca soru puanını düşürür)", async () => {
     const user = await startGame();
     await useAllJokers(user, 4);
-    expect(screen.getByText("Puan: -400")).toBeInTheDocument();
+    expect(screen.getByText("Puan: 0")).toBeInTheDocument();
     act(() => { jest.advanceTimersByTime(30_000); });
-    expect(screen.getByText("Puan: -400")).toBeInTheDocument();
+    expect(screen.getByText("Puan: 0")).toBeInTheDocument();
   });
 
   it("tüm harfler açılınca 'Tüm harfler açıldı!' mesajı çıkar", async () => {
@@ -738,14 +760,18 @@ describe("14 soruyu tamamlama", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe("Tekrar Oyna", () => {
   it("oyun bittikten sonra buton görünür", async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByRole("button", { name: "Tekrar Oyna" })).toBeInTheDocument();
   });
 
   it("butona basınca oyun sıfırlanarak yeniden başlar", async () => {
     const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     await user.click(screen.getByRole("button", { name: "Tekrar Oyna" }));
     expect(screen.getByText("Süre: 4:00")).toBeInTheDocument();
     expect(screen.getByText("Puan: 0")).toBeInTheDocument();
@@ -756,6 +782,8 @@ describe("Tekrar Oyna", () => {
     await submitAnswer(user, "kedi"); // +400
     await user.click(screen.getByRole("button", { name: "Devam Et" }));
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     await user.click(screen.getByRole("button", { name: "Tekrar Oyna" }));
     expect(screen.getByText("Puan: 0")).toBeInTheDocument();
   });
@@ -807,5 +835,60 @@ describe("Harf kutusu Türkçe büyük harf görüntüsü", () => {
     await user.click(screen.getByRole("button", { name: "Joker (−100p)" }));
     expect(screen.getByText("I")).toBeInTheDocument();
     randomSpy.mockRestore();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe("Harf kutusu — cevap gösteriminde tüm kutular açılır (Bug 2)", () => {
+  it("doğru cevap sonrası tüm harfler görünür olur", async () => {
+    const user = await startGame();
+    await submitAnswer(user, "kedi");
+    // kedi → K, E, D, İ (Türkçe büyük harf)
+    expect(screen.getByText("K")).toBeInTheDocument();
+    expect(screen.getByText("E")).toBeInTheDocument();
+    expect(screen.getByText("D")).toBeInTheDocument();
+    expect(screen.getByText("İ")).toBeInTheDocument();
+  });
+
+  it("20 saniye cevap süresi dolunca tüm harfler görünür olur", async () => {
+    const user = await startGame();
+    await user.click(screen.getByRole("button", { name: "Duraklat" }));
+    act(() => { jest.advanceTimersByTime(20_000); });
+    expect(screen.getByText("K")).toBeInTheDocument();
+    expect(screen.getByText("E")).toBeInTheDocument();
+    expect(screen.getByText("D")).toBeInTheDocument();
+    expect(screen.getByText("İ")).toBeInTheDocument();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe("Süre sıfırlanınca cevap modu başlar (Bug 3)", () => {
+  it("240s sonrası oyun bitmez, cevap modu açılır", async () => {
+    await startGame();
+    act(() => { jest.advanceTimersByTime(240_000); });
+    expect(screen.queryByText("Oyun Bitti!")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bekleniyor..." })).toBeInTheDocument();
+  });
+
+  it("240s sonrası cevap süresi badge'i görünür", async () => {
+    await startGame();
+    act(() => { jest.advanceTimersByTime(240_000); });
+    expect(screen.getByText(/Cevap:/)).toBeInTheDocument();
+  });
+
+  it("doğru cevap verilince Devam Et ile oyun biter", async () => {
+    const user = await startGame();
+    act(() => { jest.advanceTimersByTime(240_000); });
+    await submitAnswer(user, "kedi");
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
+    expect(screen.getByText("Oyun Bitti!")).toBeInTheDocument();
+  });
+
+  it("20s cevap süresi dolunca Devam Et ile oyun biter", async () => {
+    const user = await startGame();
+    act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
+    expect(screen.getByText("Oyun Bitti!")).toBeInTheDocument();
   });
 });

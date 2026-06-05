@@ -182,14 +182,18 @@ describe("Mobil — Touch target boyutları (iOS için min 44px)", () => {
   });
 
   it("Oyun bitti — Tekrar Oyna butonu py-3 class'ına sahiptir", async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByRole("button", { name: "Tekrar Oyna" }).className).toContain("py-3");
   });
 
   it("Oyun bitti — Yeni Oyun butonu py-3 class'ına sahiptir", async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByRole("button", { name: "Yeni Oyun" }).className).toContain("py-3");
   });
 });
@@ -260,36 +264,46 @@ describe("Mobil — Stats bar iki satır düzeni", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe("Mobil — Oyun bitti butonları tam genişlik", () => {
   it("buton container flex-col kullanır (mobilde dikey düzen)", async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     const tekrarBtn = screen.getByRole("button", { name: "Tekrar Oyna" });
     const container = tekrarBtn.parentElement;
     expect(container?.className).toContain("flex-col");
   });
 
   it("buton container sm:flex-row içerir (geniş ekranda yatay düzen)", async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     const tekrarBtn = screen.getByRole("button", { name: "Tekrar Oyna" });
     const container = tekrarBtn.parentElement;
     expect(container?.className).toContain("sm:flex-row");
   });
 
   it("Tekrar Oyna butonu w-full class'ına sahiptir (mobil tam genişlik)", async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByRole("button", { name: "Tekrar Oyna" }).className).toContain("w-full");
   });
 
   it("Yeni Oyun butonu w-full class'ına sahiptir (mobil tam genişlik)", async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByRole("button", { name: "Yeni Oyun" }).className).toContain("w-full");
   });
 
   it("Tekrar Oyna butonu sm:w-auto içerir (geniş ekranda otomatik genişlik)", async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByRole("button", { name: "Tekrar Oyna" }).className).toContain("sm:w-auto");
   });
 });
@@ -373,8 +387,10 @@ describe("Mobil — Görünürlük (oyun sırasında)", () => {
   });
 
   it("oyun bitti ekranında skor, tekrar oyna ve yeni oyun görünürdür", async () => {
-    await startGame();
+    const user = await startGame();
     act(() => { jest.advanceTimersByTime(240_000); });
+    act(() => { jest.advanceTimersByTime(20_000); });
+    await user.click(screen.getByRole("button", { name: "Devam Et" }));
     expect(screen.getByText("Oyun Bitti!")).toBeVisible();
     expect(screen.getByRole("button", { name: "Tekrar Oyna" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Yeni Oyun" })).toBeVisible();
