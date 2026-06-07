@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Kelime Oyunu",
+  title: "Kelimelen",
   description: "Türkçe kelime tahmin oyunu. Hızlı düşün, kelimeyi bul ve skorunu yükselt.",
 };
 

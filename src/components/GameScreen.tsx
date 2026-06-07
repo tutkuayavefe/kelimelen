@@ -224,7 +224,7 @@ export default function GameScreen() {
             {/* Title */}
             <div className="text-center">
               <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-                Kelime Oyunu
+                Kelimelen
               </h1>
               <p className="mt-1 text-sm text-slate-500">
                 İpucundan kelimeyi tahmin et, puan topla
