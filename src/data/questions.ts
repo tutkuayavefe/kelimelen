@@ -44,7 +44,15 @@ export function generateQuestions(gameCode?: string): Question[] {
 
   for (let letterCount = 4; letterCount <= 10; letterCount++) {
     const pool = wordBank[letterCount];
-    const picked = seededShuffle(pool, rand).slice(0, 2);
+    // Keep the seeded order. Skip combining marks and punctuation that would
+    // otherwise consume a letter tile and a joker.
+    const shuffled = seededShuffle(pool, rand);
+    const picked: WordEntry[] = [];
+    for (const entry of shuffled) {
+      if (entry.answer.length !== letterCount || !/^[a-zçğıöşüâîûêô]+$/.test(entry.answer)) continue;
+      picked.push(entry);
+      if (picked.length === 2) break;
+    }
     for (const entry of picked) {
       questions.push({
         id: id++,
