@@ -1,7 +1,3 @@
-const nextJest = require("next/jest");
-
-const createJestConfig = nextJest({ dir: "./" });
-
 /** @type {import('jest').Config} */
 const config = {
   testEnvironment: "jest-environment-jsdom",
@@ -15,4 +11,7 @@ const config = {
   ],
 };
 
-module.exports = createJestConfig(config);
+module.exports = async () => {
+  const { default: nextJest } = await import("next/jest.js");
+  return nextJest({ dir: "./" })(config)();
+};
